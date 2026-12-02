@@ -17,8 +17,9 @@
 - Filtros avançados, segmentação, paginação e responsável ainda estão pendentes.
 
 ## Funil de oportunidades — parcial
-- Kanban por etapa, contagens e total real do pipeline estão ativos.
+- Kanban por etapa, contagens e total real do pipeline estão ativos; a esteira inclui Visita agendada, Venda concluída e Desistência de compra.
 - Criação persistente de negócio está ativa.
+- Novo negócio gera automaticamente uma atividade vinculada ao contato e ao negócio.
 - Edição, mudança de etapa por arrastar/soltar, probabilidade, responsáveis e histórico de transições ainda estão pendentes.
 
 ## Atividades — parcial
@@ -30,6 +31,11 @@
 - Importação manual CSV/XLSX está ativa no frontend com upload local, mapeamento sugerido, prévia, deduplicação por e-mail/telefone, revisão explícita e aprovação persistente.
 - As tabelas de auditoria `crm_imports` e `crm_import_rows` registram o arquivo, o payload, decisões e contatos criados/associados.
 - A sincronização das fontes deverá ser somente leitura e nunca alterar ou apagar as origens.
+
+## Portfólio imobiliário — parcial
+- Cadastro persistente de empreendimentos/imóveis com endereço, incorporadora, data de entrega, tipologias, valor inicial, descrição comercial, linktree, links de imagens e vídeo.
+- A categoria Imóveis está disponível no CRM e usa as tabelas imobiliárias existentes do Supabase.
+- Upload binário direto de imagens/vídeos e edição detalhada ainda estão pendentes; nesta versão são aceitos links públicos de mídia.
 
 ## Segurança e produção — pendente
 - As consultas e mutations CRM ainda precisam ser restritas à sessão autenticada Manus e a um escopo de workspace.

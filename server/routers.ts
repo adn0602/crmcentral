@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
-import { approveCrmImport, createCrmActivity, createCrmContact, createCrmLead, getCrmCounts, listCrmActivities, listCrmContacts, listCrmLeads, listCrmSources, previewCrmImport, searchCrmContacts, setCrmActivityCompleted, updateCrmContact, updateCrmLead } from "./db";
+import { approveCrmImport, createCrmActivity, createCrmContact, createCrmLead, createCrmProperty, getCrmCounts, listCrmActivities, listCrmContacts, listCrmLeads, listCrmProperties, listCrmSources, previewCrmImport, searchCrmContacts, setCrmActivityCompleted, updateCrmContact, updateCrmLead } from "./db";
 import { z } from "zod";
 
 export const appRouter = router({
@@ -25,6 +25,8 @@ export const appRouter = router({
     leads: publicProcedure.query(() => listCrmLeads()),
     activities: publicProcedure.query(() => listCrmActivities()),
     sources: publicProcedure.query(() => listCrmSources()),
+    properties: publicProcedure.query(() => listCrmProperties()),
+    createProperty: publicProcedure.input(z.object({ name: z.string().min(2), developer: z.string().optional(), region: z.string().optional(), neighborhood: z.string().optional(), address: z.string().optional(), deliveryDate: z.string().optional(), startingPrice: z.string().optional(), typology: z.string().optional(), linktreeUrl: z.string().url().optional().or(z.literal("")), description: z.string().optional(), imagesUrls: z.string().optional(), videoUrl: z.string().url().optional().or(z.literal("")) })).mutation(({ input }) => createCrmProperty(input)),
     createContact: publicProcedure.input(z.object({ name: z.string().min(2), email: z.string().email().optional().or(z.literal("")), phone: z.string().optional(), profile: z.string().optional(), region: z.string().optional(), neighborhood: z.string().optional(), notes: z.string().optional() })).mutation(({ input }) => createCrmContact(input)),
     updateContact: publicProcedure.input(z.object({ id: z.string().uuid(), data: z.object({ name: z.string().min(2).optional(), email: z.string().email().optional().or(z.literal("")), phone: z.string().optional(), profile: z.string().optional(), region: z.string().optional(), neighborhood: z.string().optional(), notes: z.string().optional() }) })).mutation(({ input }) => updateCrmContact(input.id, input.data)),
     createLead: publicProcedure.input(z.object({ contactId: z.string().uuid(), stage: z.string().optional(), status: z.string().optional(), temperature: z.string().optional(), objective: z.string().optional(), estimatedValue: z.string().optional(), nextAction: z.string().optional() })).mutation(({ input }) => createCrmLead(input)),

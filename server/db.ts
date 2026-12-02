@@ -116,6 +116,24 @@ type ActivityRow = {
   createdAt: Date;
 };
 
+type PropertyRow = {
+  id: string;
+  name: string;
+  developer: string | null;
+  region: string | null;
+  neighborhood: string | null;
+  address: string | null;
+  deliveryDate: string | null;
+  startingPrice: string | null;
+  typology: string | null;
+  linktreeUrl: string | null;
+  description: string | null;
+  imagesUrls: string | null;
+  videoUrl: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 type ImportMapping = {
   name: string;
   email?: string;
@@ -184,6 +202,24 @@ const activityColumns = () => `
   created_at AS "createdAt"
 `;
 
+const propertyColumns = () => `
+  e.id::text AS id,
+  e.nome AS name,
+  p.nome AS developer,
+  e.regiao AS region,
+  e.bairro AS neighborhood,
+  e.endereco AS address,
+  e.entrega_prevista AS "deliveryDate",
+  e.preco_a_partir::text AS "startingPrice",
+  COALESCE((SELECT string_agg(t.nome, ', ' ORDER BY t.nome) FROM public.tipologias t WHERE t.empreendimento_id = e.id), '') AS typology,
+  e.linktree_url AS "linktreeUrl",
+  e.descricao AS description,
+  e.imagens_urls AS "imagesUrls",
+  e.video_url AS "videoUrl",
+  e.created_at AS "createdAt",
+  e.updated_at AS "updatedAt"
+`;
+
 export async function listCrmContacts() {
   return searchCrmContacts();
 }
@@ -213,6 +249,29 @@ export async function listCrmSources() {
   // O schema ativo registra a origem diretamente nos registros imobiliários.
   // A tabela antiga crm_sources foi removida pela migração do modelo imobiliário.
   return [] as Array<{ id: string; name: string; kind: string }>;
+}
+
+export async function listCrmProperties(): Promise<PropertyRow[]> {
+  const sql = getSql();
+  const rows = await sql.unsafe(`SELECT ${propertyColumns()} FROM public.empreendimentos e LEFT JOIN public.parceiros p ON p.id = e.parceiro_id ORDER BY e.updated_at DESC LIMIT 500`);
+  return rows as unknown as PropertyRow[];
+}
+
+export async function createCrmProperty(input: { name: string; developer?: string; region?: string; neighborhood?: string; address?: string; deliveryDate?: string; startingPrice?: string; typology?: string; linktreeUrl?: string; description?: string; imagesUrls?: string; videoUrl?: string }) {
+  const sql = getSql();
+  let developerId: string | null = null;
+  if (input.developer?.trim()) {
+    const developer = await sql`INSERT INTO public.parceiros (nome, tipo) VALUES (${input.developer.trim()}, 'incorporadora') RETURNING id::text AS id`;
+    developerId = String(developer[0].id);
+  }
+  const created = await sql`
+    INSERT INTO public.empreendimentos (nome, parceiro_id, regiao, bairro, endereco, entrega_prevista, preco_a_partir, linktree_url, descricao, imagens_urls, video_url)
+    VALUES (${input.name.trim()}, ${developerId}, ${input.region?.trim() || null}, ${input.neighborhood?.trim() || null}, ${input.address?.trim() || null}, ${input.deliveryDate || null}, ${input.startingPrice || null}, ${input.linktreeUrl?.trim() || null}, ${input.description?.trim() || null}, ${input.imagesUrls?.trim() || null}, ${input.videoUrl?.trim() || null})
+    RETURNING id::text AS id
+  `;
+  if (input.typology?.trim()) await sql`INSERT INTO public.tipologias (empreendimento_id, nome, observacoes) VALUES (${created[0].id}, ${input.typology.trim()}, NULL)`;
+  const rows = await sql`SELECT ${sql.unsafe(propertyColumns())} FROM public.empreendimentos e LEFT JOIN public.parceiros p ON p.id = e.parceiro_id WHERE e.id = ${created[0].id} LIMIT 1`;
+  return rows[0] as PropertyRow;
 }
 
 export async function getCrmCounts() {
@@ -284,6 +343,10 @@ export async function createCrmLead(input: { contactId: string; stage?: string; 
     RETURNING id::text AS id
   `;
   const created = await sql`SELECT ${sql.unsafe(leadColumns())} FROM public.negocios WHERE id = ${result[0].id} LIMIT 1`;
+  await sql`
+    INSERT INTO public.atividades (cliente_id, negocio_id, tipo, descricao)
+    VALUES (${input.contactId}, ${result[0].id}, 'Novo negócio', ${`Lead criado no pipeline: ${input.objective?.trim() || "acompanhar atendimento"}`})
+  `;
   return created[0] as LeadRow;
 }
 
