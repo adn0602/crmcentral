@@ -136,7 +136,7 @@ const leadColumns = () => `
   cliente_id::text AS "contactId",
   etapa AS stage,
   status,
-  temperatura AS temperature,
+  NULL::text AS temperature,
   observacoes AS objective,
   valor::text AS "estimatedValue",
   proxima_acao AS "nextAction",
@@ -254,8 +254,8 @@ export async function updateCrmContact(id: string, input: Partial<{ name: string
 export async function createCrmLead(input: { contactId: string; stage?: string; status?: string; temperature?: string; objective?: string; estimatedValue?: string; nextAction?: string }) {
   const sql = getSql();
   const result = await sql`
-    INSERT INTO public.negocios (cliente_id, etapa, status, temperatura, valor, proxima_acao, observacoes)
-    VALUES (${input.contactId}, ${input.stage || "Novo lead"}, ${input.status || "aberto"}, ${input.temperature || null}, ${input.estimatedValue || null}, ${input.nextAction || null}, ${input.objective || null})
+    INSERT INTO public.negocios (cliente_id, etapa, status, valor, proxima_acao, observacoes)
+    VALUES (${input.contactId}, ${input.stage || "Novo lead"}, ${input.status || "aberto"}, ${input.estimatedValue || null}, ${input.nextAction || null}, ${input.objective || null})
     RETURNING id::text AS id
   `;
   const created = await sql`SELECT ${sql.unsafe(leadColumns())} FROM public.negocios WHERE id = ${result[0].id} LIMIT 1`;
@@ -268,7 +268,6 @@ export async function updateCrmLead(id: string, input: Partial<{ stage: string; 
     UPDATE public.negocios SET
       etapa = COALESCE(${input.stage || null}, etapa),
       status = COALESCE(${input.status || null}, status),
-      temperatura = CASE WHEN ${input.temperature !== undefined} THEN ${input.temperature || null} ELSE temperatura END,
       observacoes = CASE WHEN ${input.objective !== undefined} THEN ${input.objective || null} ELSE observacoes END,
       valor = CASE WHEN ${input.estimatedValue !== undefined} THEN ${input.estimatedValue || null} ELSE valor END,
       proxima_acao = CASE WHEN ${input.nextAction !== undefined} THEN ${input.nextAction || null} ELSE proxima_acao END,
