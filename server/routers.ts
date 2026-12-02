@@ -2,7 +2,8 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
-import { getCrmCounts, listCrmActivities, listCrmContacts, listCrmLeads, listCrmSources } from "./db";
+import { createCrmActivity, createCrmContact, createCrmLead, getCrmCounts, listCrmActivities, listCrmContacts, listCrmLeads, listCrmSources, searchCrmContacts, setCrmActivityCompleted, updateCrmContact, updateCrmLead } from "./db";
+import { z } from "zod";
 
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -20,10 +21,16 @@ export const appRouter = router({
 
   crm: router({
     counts: publicProcedure.query(() => getCrmCounts()),
-    contacts: publicProcedure.query(() => listCrmContacts()),
+    contacts: publicProcedure.input(z.object({ search: z.string().optional() }).optional()).query(({ input }) => input?.search ? searchCrmContacts(input.search) : listCrmContacts()),
     leads: publicProcedure.query(() => listCrmLeads()),
     activities: publicProcedure.query(() => listCrmActivities()),
     sources: publicProcedure.query(() => listCrmSources()),
+    createContact: publicProcedure.input(z.object({ name: z.string().min(2), email: z.string().email().optional().or(z.literal("")), phone: z.string().optional(), profile: z.string().optional(), region: z.string().optional(), neighborhood: z.string().optional(), notes: z.string().optional() })).mutation(({ input }) => createCrmContact(input)),
+    updateContact: publicProcedure.input(z.object({ id: z.string().uuid(), data: z.object({ name: z.string().min(2).optional(), email: z.string().email().optional().or(z.literal("")), phone: z.string().optional(), profile: z.string().optional(), region: z.string().optional(), neighborhood: z.string().optional(), notes: z.string().optional() }) })).mutation(({ input }) => updateCrmContact(input.id, input.data)),
+    createLead: publicProcedure.input(z.object({ contactId: z.string().uuid(), stage: z.string().optional(), status: z.string().optional(), temperature: z.string().optional(), objective: z.string().optional(), estimatedValue: z.string().optional(), nextAction: z.string().optional() })).mutation(({ input }) => createCrmLead(input)),
+    updateLead: publicProcedure.input(z.object({ id: z.string().uuid(), data: z.object({ stage: z.string().optional(), status: z.string().optional(), temperature: z.string().optional(), objective: z.string().optional(), estimatedValue: z.string().optional(), nextAction: z.string().optional() }) })).mutation(({ input }) => updateCrmLead(input.id, input.data)),
+    createActivity: publicProcedure.input(z.object({ contactId: z.string().uuid().optional(), leadId: z.string().uuid().optional(), type: z.string().min(2), notes: z.string().optional(), nextAction: z.string().optional(), occurredAt: z.coerce.date().optional(), nextActionAt: z.coerce.date().optional() })).mutation(({ input }) => createCrmActivity(input)),
+    setActivityCompleted: publicProcedure.input(z.object({ id: z.string().uuid(), completed: z.boolean() })).mutation(({ input }) => setCrmActivityCompleted(input.id, input.completed)),
   }),
 
 });

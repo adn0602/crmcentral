@@ -1,32 +1,39 @@
 # CRM Central — Entregas
 
-## Workspace principal com dashboard — concluído
-- Exibir navegação lateral para Visão geral, Contatos, Pipeline e Fontes de dados.
-- Exibir indicadores de oportunidades abertas, valor do pipeline, leads ativos e tarefas de hoje.
-- Exibir pipeline resumido, próximas ações, atividades recentes e distribuição por origem.
-- Usar a direção visual Âmbar Operacional com superfícies claras, destaques âmbar e hierarquia legível.
+## Núcleo persistente do CRM — concluído nesta versão
+- Dashboard, Contatos, Pipeline e Atividades carregam dados reais do Supabase.
+- O CRM usa as tabelas ativas `clientes`, `negocios` e `atividades`, sem recriar as tabelas demonstrativas removidas pelo modelo imobiliário.
+- Contatos podem ser criados com normalização e deduplicação básica por e-mail ou telefone.
+- Negócios podem ser criados no pipeline e vinculados a um contato por UUID.
+- Atividades podem ser registradas, listadas e concluídas/reabertas com estado persistente.
+- Busca de contatos por nome, e-mail ou telefone consulta o banco.
+- Indicadores de contatos, negócios, atividades e valor do pipeline são derivados do Supabase.
+- O vínculo `user_id` das três tabelas CRM foi tornado opcional por migração versionada, pois a autenticação atual é Manus e o projeto não possui usuários em `auth.users`.
 
-## Contatos e empresas — concluído na primeira versão demonstrativa
-- Exibir busca por nome, empresa ou e-mail.
-- Exibir filtros por status e origem.
-- Exibir tabela/lista com contato, empresa, status, responsável, última interação e valor relacionado.
-- Permitir abrir um painel de detalhes com informações cadastrais, oportunidades, atividades e observações.
+## Contatos e empresas — parcial
+- Busca e listagem persistentes estão ativas.
+- Criação persistente está ativa.
+- Edição e painel detalhado ainda precisam de formulário e ligação à mutation de atualização.
+- Filtros avançados, segmentação, paginação e responsável ainda estão pendentes.
 
-## Funil de oportunidades — concluído na primeira versão demonstrativa
-- Exibir oportunidades em Kanban por etapa.
-- Mostrar valor, probabilidade, empresa, contato e responsável.
-- Mostrar totais por etapa e total geral do pipeline.
-- Permitir alternar entre visão de pipeline e visão de lista.
+## Funil de oportunidades — parcial
+- Kanban por etapa, contagens e total real do pipeline estão ativos.
+- Criação persistente de negócio está ativa.
+- Edição, mudança de etapa por arrastar/soltar, probabilidade, responsáveis e histórico de transições ainda estão pendentes.
 
-## Atividades — concluído na primeira versão demonstrativa
-- Exibir próximas tarefas com prioridade e prazo.
-- Exibir histórico recente com tipo, contato, responsável e horário.
-- Permitir marcar tarefa como concluída na interação local da primeira versão.
+## Atividades — parcial
+- Histórico real, registro de atividade e conclusão/reabertura persistentes estão ativos.
+- Agenda com filtros, prazos avançados, edição e notificações ainda estão pendentes.
 
-## Fontes de dados — preparação concluída; conexão real pendente de autorização
-- Exibir Notion e Google Sheets como fontes disponíveis para conexão.
-- Informar que a conexão só será realizada após autorização.
-- Exibir o fluxo de pré-visualização, mapeamento e deduplicação como preparação para a integração.
+## Fontes de dados e importação — pendente
+- Notion e Google Sheets continuam somente como preparação visual.
+- A importação manual CSV/XLSX ainda precisa de upload, prévia, mapeamento, deduplicação, revisão, aprovação e rastreabilidade.
+- A sincronização das fontes deverá ser somente leitura e nunca alterar ou apagar as origens.
+
+## Segurança e produção — pendente
+- As consultas e mutations CRM ainda precisam ser restritas à sessão autenticada Manus e a um escopo de workspace.
+- É necessário substituir o fallback silencioso de banco por estado explícito de indisponibilidade.
+- Validar o endpoint online após o redeploy e manter GitHub/Vercel sincronizados.
 
 ## Rotas e runtime
 - Servir `GET /manus-routes.json` com as rotas declaradas.
