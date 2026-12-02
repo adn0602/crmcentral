@@ -25,9 +25,10 @@
 - Histórico real, registro de atividade e conclusão/reabertura persistentes estão ativos.
 - Agenda com filtros, prazos avançados, edição e notificações ainda estão pendentes.
 
-## Fontes de dados e importação — pendente
+## Fontes de dados e importação — parcial
 - Notion e Google Sheets continuam somente como preparação visual.
-- A importação manual CSV/XLSX ainda precisa de upload, prévia, mapeamento, deduplicação, revisão, aprovação e rastreabilidade.
+- Importação manual CSV/XLSX está ativa no frontend com upload local, mapeamento sugerido, prévia, deduplicação por e-mail/telefone, revisão explícita e aprovação persistente.
+- As tabelas de auditoria `crm_imports` e `crm_import_rows` registram o arquivo, o payload, decisões e contatos criados/associados.
 - A sincronização das fontes deverá ser somente leitura e nunca alterar ou apagar as origens.
 
 ## Segurança e produção — pendente

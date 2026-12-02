@@ -116,6 +116,31 @@ type ActivityRow = {
   createdAt: Date;
 };
 
+type ImportMapping = {
+  name: string;
+  email?: string;
+  phone?: string;
+  profile?: string;
+  region?: string;
+  neighborhood?: string;
+  notes?: string;
+};
+
+type ImportInputRow = Record<string, string>;
+
+type ImportPreviewRow = {
+  rowNumber: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  profile: string | null;
+  region: string | null;
+  neighborhood: string | null;
+  notes: string | null;
+  dedupeStatus: "clear" | "review";
+  errorMessage: string | null;
+};
+
 const contactColumns = () => `
   id::text AS id,
   nome AS "name",
@@ -302,4 +327,99 @@ export async function setCrmActivityCompleted(id: string, completed: boolean) {
   if (!result[0]) return undefined;
   const updated = await sql`SELECT ${sql.unsafe(activityColumns())} FROM public.atividades WHERE id = ${id} LIMIT 1`;
   return updated[0] as ActivityRow | undefined;
+}
+
+export async function previewCrmImport(input: { sourceName: string; mapping: ImportMapping; rows: ImportInputRow[] }) {
+  if (input.rows.length === 0) throw new Error("O arquivo não contém linhas para importar");
+  if (input.rows.length > 2000) throw new Error("A importação manual aceita no máximo 2.000 linhas por arquivo");
+  const sql = getSql();
+  const createdImport = await sql`
+    INSERT INTO public.crm_imports (source_kind, source_name, status, rows_read, mapping_json)
+    VALUES ('file', ${input.sourceName}, 'preview', ${input.rows.length}, ${JSON.stringify(input.mapping)})
+    RETURNING id::text AS id
+  `;
+  const importId = String(createdImport[0].id);
+  const seenEmails = new Set<string>();
+  const seenPhones = new Set<string>();
+  const previewRows: ImportPreviewRow[] = [];
+  let rowsReview = 0;
+
+  for (const [index, row] of input.rows.entries()) {
+    const name = row[input.mapping.name]?.trim() || "";
+    const email = normalizeEmail(input.mapping.email ? row[input.mapping.email] : null);
+    const phone = input.mapping.phone ? row[input.mapping.phone]?.trim() || null : null;
+    const normalizedPhone = normalizePhone(phone);
+    const profile = input.mapping.profile ? row[input.mapping.profile]?.trim() || null : null;
+    const region = input.mapping.region ? row[input.mapping.region]?.trim() || null : null;
+    const neighborhood = input.mapping.neighborhood ? row[input.mapping.neighborhood]?.trim() || null : null;
+    const notes = input.mapping.notes ? row[input.mapping.notes]?.trim() || null : null;
+    const existing = email || normalizedPhone
+      ? await sql`SELECT id::text AS id FROM public.clientes WHERE (${email ? sql`LOWER(email) = ${email}` : sql`FALSE`}) OR (${normalizedPhone ? sql`telefone_normalizado = ${normalizedPhone}` : sql`FALSE`}) LIMIT 1`
+      : [];
+    const duplicateInFile = Boolean((email && seenEmails.has(email)) || (normalizedPhone && seenPhones.has(normalizedPhone)));
+    const duplicate = Boolean(existing[0]) || duplicateInFile;
+    const errorMessage = name ? null : "Nome obrigatório";
+    const dedupeStatus: "clear" | "review" = name && !duplicate ? "clear" : "review";
+    if (email) seenEmails.add(email);
+    if (normalizedPhone) seenPhones.add(normalizedPhone);
+    if (dedupeStatus === "review") rowsReview += 1;
+    const storedPayload = { ...row, __crm: { name, email, phone, profile, region, neighborhood, notes, existingId: existing[0]?.id ?? null } };
+    await sql`
+      INSERT INTO public.crm_import_rows (import_id, row_number, payload, normalized_email, normalized_phone, dedupe_status)
+      VALUES (${importId}, ${index + 2}, ${JSON.stringify(storedPayload)}, ${email}, ${normalizedPhone})
+    `;
+    previewRows.push({ rowNumber: index + 2, name, email, phone, profile, region, neighborhood, notes, dedupeStatus, errorMessage });
+  }
+  await sql`UPDATE public.crm_imports SET rows_review = ${rowsReview} WHERE id = ${importId}`;
+  return { importId, rowsRead: input.rows.length, rowsReview, rows: previewRows };
+}
+
+export async function approveCrmImport(input: { importId: string; decisions: Array<{ rowNumber: number; decision: "approve" | "reject" }> }) {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT id::text AS id, row_number AS "rowNumber", payload, dedupe_status AS "dedupeStatus"
+    FROM public.crm_import_rows WHERE import_id = ${input.importId} ORDER BY row_number ASC LIMIT 2000
+  `;
+  if (!rows.length) throw new Error("Importação não encontrada ou sem linhas");
+  const decisions = new Map(input.decisions.map(item => [item.rowNumber, item.decision]));
+  const unresolved = rows.filter(row => row.dedupeStatus === "review" && !decisions.has(row.rowNumber));
+  if (unresolved.length) throw new Error(`${unresolved.length} linha(s) precisam de decisão por causa de duplicidade ou nome ausente`);
+
+  return sql.begin(async transaction => {
+    let imported = 0;
+    let merged = 0;
+    let rejected = 0;
+    for (const row of rows) {
+      const explicitDecision = decisions.get(row.rowNumber);
+      const decision = explicitDecision ?? (row.dedupeStatus === "clear" ? "approve" : "reject");
+      if (decision === "reject") {
+        rejected += 1;
+        await transaction`UPDATE public.crm_import_rows SET decision = 'reject' WHERE id = ${row.id}`;
+        continue;
+      }
+      const payload = row.payload as { __crm?: { name?: string; email?: string | null; phone?: string | null; profile?: string | null; region?: string | null; neighborhood?: string | null; notes?: string | null } };
+      const item = payload.__crm;
+      if (!item?.name) throw new Error(`A linha ${row.rowNumber} não possui nome`);
+      const existing = item.email || item.phone
+        ? await transaction`SELECT id::text AS id FROM public.clientes WHERE (${item.email ? transaction`LOWER(email) = ${item.email}` : transaction`FALSE`}) OR (${item.phone ? transaction`telefone_normalizado = ${normalizePhone(item.phone)}` : transaction`FALSE`}) LIMIT 1`
+        : [];
+      if (existing[0]) {
+        merged += 1;
+        await transaction`UPDATE public.crm_import_rows SET decision = 'approve', dedupe_status = 'merged', created_contact_id = ${existing[0].id} WHERE id = ${row.id}`;
+        continue;
+      }
+      const created = await transaction`
+        INSERT INTO public.clientes (nome, email, telefone, telefone_normalizado, perfil, regiao_interesse, bairros_interesse, observacoes)
+        VALUES (${item.name}, ${item.email || null}, ${item.phone || null}, ${normalizePhone(item.phone)}, ${item.profile || null}, ${item.region || null}, ${item.neighborhood || null}, ${item.notes || null})
+        RETURNING id::text AS id
+      `;
+      imported += 1;
+      await transaction`UPDATE public.crm_import_rows SET decision = 'approve', created_contact_id = ${created[0].id} WHERE id = ${row.id}`;
+    }
+    await transaction`
+      UPDATE public.crm_imports SET status = 'completed', rows_imported = ${imported + merged}, rows_review = ${rejected}, completed_at = now()
+      WHERE id = ${input.importId}
+    `;
+    return { importId: input.importId, imported, merged, rejected };
+  });
 }

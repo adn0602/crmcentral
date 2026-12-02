@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
-import { createCrmActivity, createCrmContact, createCrmLead, getCrmCounts, listCrmActivities, listCrmContacts, listCrmLeads, listCrmSources, searchCrmContacts, setCrmActivityCompleted, updateCrmContact, updateCrmLead } from "./db";
+import { approveCrmImport, createCrmActivity, createCrmContact, createCrmLead, getCrmCounts, listCrmActivities, listCrmContacts, listCrmLeads, listCrmSources, previewCrmImport, searchCrmContacts, setCrmActivityCompleted, updateCrmContact, updateCrmLead } from "./db";
 import { z } from "zod";
 
 export const appRouter = router({
@@ -31,6 +31,8 @@ export const appRouter = router({
     updateLead: publicProcedure.input(z.object({ id: z.string().uuid(), data: z.object({ stage: z.string().optional(), status: z.string().optional(), temperature: z.string().optional(), objective: z.string().optional(), estimatedValue: z.string().optional(), nextAction: z.string().optional() }) })).mutation(({ input }) => updateCrmLead(input.id, input.data)),
     createActivity: publicProcedure.input(z.object({ contactId: z.string().uuid().optional(), leadId: z.string().uuid().optional(), type: z.string().min(2), notes: z.string().optional(), nextAction: z.string().optional(), occurredAt: z.coerce.date().optional(), nextActionAt: z.coerce.date().optional() })).mutation(({ input }) => createCrmActivity(input)),
     setActivityCompleted: publicProcedure.input(z.object({ id: z.string().uuid(), completed: z.boolean() })).mutation(({ input }) => setCrmActivityCompleted(input.id, input.completed)),
+    previewImport: publicProcedure.input(z.object({ sourceName: z.string().min(1), mapping: z.object({ name: z.string().min(1), email: z.string().optional(), phone: z.string().optional(), profile: z.string().optional(), region: z.string().optional(), neighborhood: z.string().optional(), notes: z.string().optional() }), rows: z.array(z.record(z.string(), z.string())).min(1).max(2000) })).mutation(({ input }) => previewCrmImport(input)),
+    approveImport: publicProcedure.input(z.object({ importId: z.string().uuid(), decisions: z.array(z.object({ rowNumber: z.number().int().positive(), decision: z.enum(["approve", "reject"]) })) })).mutation(({ input }) => approveCrmImport(input)),
   }),
 
 });
