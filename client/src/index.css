@@ -5,24 +5,24 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --ink: #25231f;
-  --ink-soft: #6b6964;
-  --ink-faint: #98958e;
-  --paper: #fbfaf7;
+  --ink: #0b0d10;
+  --ink-soft: #4b5563;
+  --ink-faint: #8a93a0;
+  --paper: #f4f7fb;
   --white: #ffffff;
-  --line: #ebe8e1;
-  --line-dark: #dfdcd4;
-  --amber: #d97706;
-  --amber-deep: #a65305;
-  --amber-soft: #fff3dd;
-  --blue: #4f78a7;
-  --blue-soft: #eaf2fb;
-  --green: #37866a;
-  --green-soft: #e8f5ef;
-  --purple: #7967a7;
-  --purple-soft: #f0ebfb;
-  --slate: #72808a;
-  --slate-soft: #edf0f1;
+  --line: #e3e8ef;
+  --line-dark: #cbd5e1;
+  --amber: #c89b3c;
+  --amber-deep: #916c20;
+  --amber-soft: #fbf3df;
+  --blue: #145da0;
+  --blue-soft: #e8f1fb;
+  --green: #16805b;
+  --green-soft: #e5f6ef;
+  --purple: #b3261e;
+  --purple-soft: #fdebea;
+  --slate: #64748b;
+  --slate-soft: #eef2f6;
   --shadow: 0 1px 2px rgba(35, 31, 24, .03), 0 7px 24px rgba(35, 31, 24, .035);
   --radius: 13px;
   --sidebar-width: 244px;
@@ -41,13 +41,13 @@ button { border: 0; }
 button:not(:disabled), a[href] { cursor: pointer; }
 
 .crm-shell { min-height: 100vh; display: flex; background: var(--paper); }
-.sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: var(--sidebar-width); padding: 22px 15px 16px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: #f8f7f3; z-index: 10; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; color: var(--ink); }
+ .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: var(--sidebar-width); padding: 22px 15px 16px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: #0b0d10; color: #ffffff; z-index: 10; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; color: #ffffff; }
 .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; color: var(--white); background: var(--amber); border-radius: 9px 9px 9px 3px; transform: rotate(-5deg); box-shadow: 0 5px 12px rgba(217,119,6,.18); }
 .brand-mark svg { transform: rotate(5deg); }
 .brand-name { font-family: Manrope, sans-serif; font-weight: 800; letter-spacing: -.7px; font-size: 17px; }
 .brand-name em { font-style: normal; font-weight: 600; color: var(--ink-soft); }
-.workspace-switcher { display: flex; align-items: center; gap: 9px; margin: 0 3px 24px; padding: 9px 9px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.62); color: var(--ink); }
+.workspace-switcher { display: flex; align-items: center; gap: 9px; margin: 0 3px 24px; padding: 9px 9px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.08); color: #ffffff; }
 .workspace-switcher > span:nth-child(2) { flex: 1; min-width: 0; }
 .workspace-switcher strong, .workspace-switcher small, .user-row strong, .user-row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .workspace-switcher strong { font-size: 11px; font-weight: 700; }
@@ -56,9 +56,9 @@ button:not(:disabled), a[href] { cursor: pointer; }
 .nav-label { padding: 0 11px 8px; color: #aaa69e; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .nav-label-spaced { margin-top: 27px; }
 .main-nav { display: grid; gap: 3px; }
-.nav-item { display: flex; align-items: center; width: 100%; min-height: 40px; gap: 11px; padding: 0 11px; color: #77736c; background: transparent; border-radius: 9px; text-align: left; font-size: 12px; transition: .18s ease; }
-.nav-item:hover { background: #f0eee9; color: var(--ink); }
-.nav-item.active { color: #8d4f06; background: #fff0d5; font-weight: 700; }
+ .nav-item { display: flex; align-items: center; width: 100%; min-height: 40px; gap: 11px; padding: 0 11px; color: #b7c0cc; background: transparent; border-radius: 9px; text-align: left; font-size: 12px; transition: .18s ease; }
+.nav-item:hover { background: rgba(20,93,160,.22); color: #ffffff; }
+.nav-item.active { color: #f2cf75; background: rgba(200,155,60,.2); font-weight: 700; }
 .nav-item svg { stroke-width: 1.8; }
 .nav-item.active svg { color: var(--amber); }
 .nav-count, .sync-badge { margin-left: auto; color: #99958e; font-size: 10px; font-weight: 700; }
@@ -69,7 +69,7 @@ button:not(:disabled), a[href] { cursor: pointer; }
 .upgrade-card strong { display: block; font-family: Manrope, sans-serif; font-size: 12px; }
 .upgrade-card p { margin: 5px 0 11px; color: #8f7554; font-size: 10px; line-height: 1.45; }
 .upgrade-card button, .text-button, .panel-footer-link { display: inline-flex; align-items: center; gap: 5px; color: var(--amber-deep); background: transparent; font-size: 10px; font-weight: 800; }
-.user-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; border-top: 1px solid var(--line); }
+.user-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; border-top: 1px solid rgba(255,255,255,.16); }
 .user-row > span:nth-child(2) { flex: 1; min-width: 0; }
 .user-row strong { font-size: 11px; }
 .user-row small { color: var(--ink-faint); font-size: 10px; margin-top: 2px; }
@@ -187,3 +187,7 @@ h1 { margin-bottom: 8px; font-family: Manrope, sans-serif; font-size: clamp(28px
 .kanban-board { grid-template-columns: repeat(8, minmax(170px, 1fr)); }
 @media (max-width: 900px) { .property-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .form-grid, .property-grid { grid-template-columns: 1fr; } .kanban-board { grid-template-columns: repeat(8, 190px); } }
+
+/* Identidade Alexandre Nascimento */
+.status-lost, .deal-card-foot .lost, .decision.active.reject { color: #b3261e; }
+.alert-danger { color: #b3261e; background: #fdebea; }
