@@ -292,6 +292,35 @@ export async function getCrmCounts() {
 const normalizeEmail = (value?: string | null) => value?.trim().toLowerCase() || null;
 const normalizePhone = (value?: string | null) => value?.replace(/\D/g, "") || null;
 
+async function ensureContactJourney(sql: ReturnType<typeof postgres>, contactId: string, contactName: string) {
+  const existingLead = await sql`
+    SELECT id::text AS id FROM public.negocios
+    WHERE cliente_id = ${contactId}
+    ORDER BY created_at ASC
+    LIMIT 1
+  `;
+  const leadId = existingLead[0]?.id ?? (await sql`
+    INSERT INTO public.negocios (cliente_id, etapa, status, observacoes)
+    VALUES (${contactId}, 'Novo lead', 'aberto', ${`Contato criado: ${contactName}`})
+    RETURNING id::text AS id
+  `)[0]?.id;
+  if (!leadId) throw new Error("Não foi possível criar o vínculo do contato com o pipeline");
+
+  const existingActivity = await sql`
+    SELECT id FROM public.atividades
+    WHERE cliente_id = ${contactId}
+      AND tipo = 'Contato criado'
+    LIMIT 1
+  `;
+  if (!existingActivity[0]) {
+    await sql`
+      INSERT INTO public.atividades (cliente_id, negocio_id, tipo, descricao)
+      VALUES (${contactId}, ${leadId}, 'Contato criado', ${`Contato ${contactName} cadastrado e pronto para acompanhamento.`})
+    `;
+  }
+  return { leadId: String(leadId) };
+}
+
 export async function createCrmContact(input: { name: string; email?: string; phone?: string; profile?: string; region?: string; neighborhood?: string; notes?: string }) {
   const sql = getSql();
   const email = normalizeEmail(input.email);
@@ -299,7 +328,10 @@ export async function createCrmContact(input: { name: string; email?: string; ph
   const duplicate = email || phone
     ? await sql`SELECT ${sql.unsafe(contactColumns())} FROM public.clientes WHERE (${email ? sql`LOWER(email) = ${email}` : sql`FALSE`}) OR (${phone ? sql`telefone_normalizado = ${phone}` : sql`FALSE`}) LIMIT 1`
     : [];
-  if (duplicate[0]) return { ...(duplicate[0] as ContactRow), duplicate: true };
+  if (duplicate[0]) {
+    const journey = await ensureContactJourney(sql, String(duplicate[0].id), String(duplicate[0].name));
+    return { ...(duplicate[0] as ContactRow), ...journey, duplicate: true };
+  }
 
   const result = await sql`
     INSERT INTO public.clientes (nome, email, telefone, telefone_normalizado, perfil, regiao_interesse, bairros_interesse, observacoes)
@@ -307,7 +339,8 @@ export async function createCrmContact(input: { name: string; email?: string; ph
     RETURNING id::text AS id
   `;
   const created = await sql`SELECT ${sql.unsafe(contactColumns())} FROM public.clientes WHERE id = ${result[0].id} LIMIT 1`;
-  return { ...(created[0] as ContactRow), duplicate: false };
+  const journey = await ensureContactJourney(sql, String(result[0].id), input.name.trim());
+  return { ...(created[0] as ContactRow), ...journey, duplicate: false };
 }
 
 export async function updateCrmContact(id: string, input: Partial<{ name: string; email: string; phone: string; profile: string; region: string; neighborhood: string; notes: string }>) {

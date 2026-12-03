@@ -184,9 +184,22 @@ h1 { margin-bottom: 8px; font-family: Manrope, sans-serif; font-size: clamp(28px
 .property-card > small { display: block; margin-top: 10px; color: #7c756b; font-size: 9px; }
 .property-links { display: flex; gap: 8px; margin-top: 12px; }
 .property-links a { padding: 5px 7px; color: var(--amber-deep); border-radius: 5px; background: var(--amber-soft); font-size: 9px; font-weight: 800; }
+.contact-detail-modal { width: min(560px, calc(100% - 32px)); }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-top: 24px; }
+.detail-grid > div { display: grid; gap: 5px; padding: 11px; border: 1px solid var(--line); border-radius: 9px; background: #fbfcfe; }
+.detail-grid span { color: var(--ink-faint); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.detail-grid strong { overflow-wrap: anywhere; font-size: 11px; }
+.contact-detail-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.contact-detail-section .eyebrow { margin-bottom: 6px; }
+.contact-detail-section p:last-child { margin-bottom: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.55; white-space: pre-wrap; }
+.detail-actions { display: flex; gap: 9px; margin-top: 22px; }
+.detail-actions > * { flex: 1; }
+.contact-row[role="button"] { cursor: pointer; }
+.contact-row[role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .kanban-board { grid-template-columns: repeat(8, minmax(170px, 1fr)); }
 @media (max-width: 900px) { .property-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .form-grid, .property-grid { grid-template-columns: 1fr; } .kanban-board { grid-template-columns: repeat(8, 190px); } }
+@media (max-width: 620px) { .detail-grid { grid-template-columns: 1fr; } .detail-actions { flex-direction: column; } }
 
 /* Identidade Alexandre Nascimento */
 .status-lost, .deal-card-foot .lost, .decision.active.reject { color: #b3261e; }
