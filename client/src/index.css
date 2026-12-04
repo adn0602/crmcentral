@@ -218,6 +218,14 @@ h1 { margin-bottom: 8px; font-family: Manrope, sans-serif; font-size: clamp(28px
 .activity-card footer span { color: var(--blue); font-weight: 800; }
 .activity-card-done footer span { color: var(--green); }
 .activity-board-empty { padding: 35px 12px; color: var(--ink-faint); text-align: center; font-size: 10px; }
+.activity-card { cursor: pointer; }
+.activity-card-actions { display: inline-flex; align-items: center; gap: 7px; }
+.activity-edit { padding: 4px 7px; color: var(--blue); border: 1px solid #cbdced; border-radius: 5px; background: var(--blue-soft); font-size: 9px; font-weight: 800; text-transform: none; letter-spacing: 0; }
+.activity-edit:hover { color: #0f477b; background: #dcecfb; }
+.activity-stage { display: inline-block; margin: 4px 0 8px; padding: 4px 7px; color: var(--amber-deep); border-radius: 5px; background: var(--amber-soft); font-size: 9px; font-weight: 800; }
+.form-field { min-width: 0; }
+.form-field input, .form-field select, .form-field textarea { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.form-field input[inputmode="numeric"] { font-variant-numeric: tabular-nums; font-size: clamp(10px, 1.7vw, 11px); }
 .kanban-board { grid-template-columns: repeat(8, minmax(170px, 1fr)); }
 @media (max-width: 900px) { .property-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .form-grid, .property-grid { grid-template-columns: 1fr; } .kanban-board { grid-template-columns: repeat(8, 190px); } }

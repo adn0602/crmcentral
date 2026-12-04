@@ -401,16 +401,41 @@ export async function updateCrmLead(id: string, input: Partial<{ stage: string; 
   return updated[0] as LeadRow | undefined;
 }
 
-export async function createCrmActivity(input: { contactId?: string; leadId?: string; type: string; notes?: string; nextAction?: string; occurredAt?: Date; nextActionAt?: Date }) {
+export async function createCrmActivity(input: { contactId?: string; leadId?: string; type: string; notes?: string; nextAction?: string; stage?: string; occurredAt?: Date; nextActionAt?: Date }) {
   const sql = getSql();
   const description = [input.notes?.trim(), input.nextAction?.trim() ? `Próxima ação: ${input.nextAction.trim()}` : ""].filter(Boolean).join("\n") || null;
+  const linkedLeadId = input.leadId || (input.contactId ? (await ensureContactJourney(sql, input.contactId, "contato")).leadId : null);
   const result = await sql`
     INSERT INTO public.atividades (cliente_id, negocio_id, tipo, descricao, data_prevista)
-    VALUES (${input.contactId || null}, ${input.leadId || null}, ${input.type.trim()}, ${description}, ${input.nextActionAt || null})
+    VALUES (${input.contactId || null}, ${linkedLeadId || null}, ${input.type.trim()}, ${description}, ${input.nextActionAt || null})
     RETURNING id::text AS id
   `;
+  if (input.stage && linkedLeadId) {
+    await sql`UPDATE public.negocios SET etapa = ${input.stage}, status = ${input.stage === "Desistência de compra" ? "perdido" : "aberto"}, updated_at = now() WHERE id = ${linkedLeadId}`;
+  }
   const created = await sql`SELECT ${sql.unsafe(activityColumns())} FROM public.atividades WHERE id = ${result[0].id} LIMIT 1`;
   return created[0] as ActivityRow;
+}
+
+export async function updateCrmActivity(id: string, input: { type?: string; notes?: string; nextAction?: string; stage?: string; leadId?: string }) {
+  const sql = getSql();
+  const current = await sql`SELECT id::text AS id, cliente_id::text AS "contactId", negocio_id::text AS "leadId", descricao FROM public.atividades WHERE id = ${id} LIMIT 1`;
+  if (!current[0]) return undefined;
+  const leadId = input.leadId || current[0].leadId;
+  const description = [input.notes?.trim(), input.nextAction?.trim() ? `Próxima ação: ${input.nextAction.trim()}` : ""].filter(Boolean).join("\n") || null;
+  await sql`
+    UPDATE public.atividades SET
+      tipo = COALESCE(${input.type?.trim() || null}, tipo),
+      descricao = CASE WHEN ${input.notes !== undefined || input.nextAction !== undefined} THEN ${description} ELSE descricao END,
+      negocio_id = COALESCE(${leadId || null}, negocio_id),
+      updated_at = now()
+    WHERE id = ${id}
+  `;
+  if (input.stage && leadId) {
+    await sql`UPDATE public.negocios SET etapa = ${input.stage}, status = ${input.stage === "Desistência de compra" ? "perdido" : "aberto"}, updated_at = now() WHERE id = ${leadId}`;
+  }
+  const updated = await sql`SELECT ${sql.unsafe(activityColumns())} FROM public.atividades WHERE id = ${id} LIMIT 1`;
+  return updated[0] as ActivityRow | undefined;
 }
 
 export async function setCrmActivityCompleted(id: string, completed: boolean) {
