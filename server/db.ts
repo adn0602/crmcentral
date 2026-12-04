@@ -368,6 +368,22 @@ export async function updateCrmContact(id: string, input: Partial<{ name: string
   return updated[0] as ContactRow | undefined;
 }
 
+export async function deleteCrmContact(id: string) {
+  const sql = getSql();
+  return sql.begin(async transaction => {
+    const contact = await transaction`SELECT id::text AS id FROM public.clientes WHERE id = ${id} LIMIT 1`;
+    if (!contact[0]) return { deleted: false };
+
+    // As atividades apontam para o negócio; removê-las antes evita referências órfãs.
+    await transaction`DELETE FROM public.atividades WHERE cliente_id = ${id} OR negocio_id IN (SELECT id FROM public.negocios WHERE cliente_id = ${id})`;
+    await transaction`DELETE FROM public.negocios WHERE cliente_id = ${id}`;
+    // Importações podem manter apenas o vínculo histórico com o contato.
+    await transaction`UPDATE public.crm_import_rows SET created_contact_id = NULL WHERE created_contact_id = ${id}`;
+    await transaction`DELETE FROM public.clientes WHERE id = ${id}`;
+    return { deleted: true };
+  });
+}
+
 export async function createCrmLead(input: { contactId: string; stage?: string; status?: string; temperature?: string; objective?: string; estimatedValue?: string; nextAction?: string }) {
   const sql = getSql();
   const existing = await sql`SELECT id::text AS id FROM public.negocios WHERE cliente_id = ${input.contactId} ORDER BY updated_at DESC LIMIT 1`;
