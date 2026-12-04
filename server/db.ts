@@ -370,6 +370,21 @@ export async function updateCrmContact(id: string, input: Partial<{ name: string
 
 export async function createCrmLead(input: { contactId: string; stage?: string; status?: string; temperature?: string; objective?: string; estimatedValue?: string; nextAction?: string }) {
   const sql = getSql();
+  const existing = await sql`SELECT id::text AS id FROM public.negocios WHERE cliente_id = ${input.contactId} ORDER BY updated_at DESC LIMIT 1`;
+  if (existing[0]) {
+    await sql`
+      UPDATE public.negocios SET
+        etapa = COALESCE(${input.stage || null}, etapa),
+        status = COALESCE(${input.status || null}, status),
+        observacoes = CASE WHEN ${input.objective !== undefined} THEN ${input.objective || null} ELSE observacoes END,
+        valor = CASE WHEN ${input.estimatedValue !== undefined} THEN ${input.estimatedValue || null} ELSE valor END,
+        proxima_acao = CASE WHEN ${input.nextAction !== undefined} THEN ${input.nextAction || null} ELSE proxima_acao END,
+        updated_at = now()
+      WHERE id = ${existing[0].id}
+    `;
+    const updated = await sql`SELECT ${sql.unsafe(leadColumns())} FROM public.negocios WHERE id = ${existing[0].id} LIMIT 1`;
+    return updated[0] as LeadRow;
+  }
   const result = await sql`
     INSERT INTO public.negocios (cliente_id, etapa, status, valor, proxima_acao, observacoes)
     VALUES (${input.contactId}, ${input.stage || "Novo lead"}, ${input.status || "aberto"}, ${input.estimatedValue || null}, ${input.nextAction || null}, ${input.objective || null})

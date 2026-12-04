@@ -240,3 +240,6 @@ h1 { margin-bottom: 8px; font-family: Manrope, sans-serif; font-size: clamp(28px
 .deal-card[role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .deal-card-top { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .deal-edit-label { color: var(--blue); }
+
+.deal-card-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-card-foot > b { min-width: 0; max-width: 52%; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
