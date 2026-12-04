@@ -196,10 +196,33 @@ h1 { margin-bottom: 8px; font-family: Manrope, sans-serif; font-size: clamp(28px
 .detail-actions > * { flex: 1; }
 .contact-row[role="button"] { cursor: pointer; }
 .contact-row[role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.activity-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.activity-board-column { min-height: 430px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: #f7f9fc; }
+.activity-board-blue { border-top: 3px solid var(--blue); }
+.activity-board-green { border-top: 3px solid var(--green); }
+.activity-board-heading { display: flex; align-items: center; justify-content: space-between; padding: 2px 3px 13px; }
+.activity-board-heading > div { display: flex; align-items: center; gap: 8px; }
+.activity-board-heading h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 14px; }
+.activity-board-heading strong { display: grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; color: var(--ink-soft); border-radius: 8px; background: var(--white); font-size: 10px; }
+.activity-board-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+.activity-board-green .activity-board-dot { background: var(--green); }
+.activity-card-list { display: grid; gap: 10px; }
+.activity-card { padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); box-shadow: 0 3px 10px rgba(30, 45, 65, .04); }
+.activity-card:hover { border-color: #b9cde2; transform: translateY(-1px); }
+.activity-card-done { opacity: .78; }
+.activity-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--blue); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.activity-card-done .activity-card-top { color: var(--green); }
+.activity-card h3 { margin: 12px 0 5px; font-family: Manrope, sans-serif; font-size: 12px; }
+.activity-card p { margin: 0; color: var(--ink-soft); font-size: 10px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.activity-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 13px; padding-top: 9px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 9px; }
+.activity-card footer span { color: var(--blue); font-weight: 800; }
+.activity-card-done footer span { color: var(--green); }
+.activity-board-empty { padding: 35px 12px; color: var(--ink-faint); text-align: center; font-size: 10px; }
 .kanban-board { grid-template-columns: repeat(8, minmax(170px, 1fr)); }
 @media (max-width: 900px) { .property-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .form-grid, .property-grid { grid-template-columns: 1fr; } .kanban-board { grid-template-columns: repeat(8, 190px); } }
 @media (max-width: 620px) { .detail-grid { grid-template-columns: 1fr; } .detail-actions { flex-direction: column; } }
+@media (max-width: 760px) { .activity-board { grid-template-columns: 1fr; } .activity-board-column { min-height: 200px; } }
 
 /* Identidade Alexandre Nascimento */
 .status-lost, .deal-card-foot .lost, .decision.active.reject { color: #b3261e; }
