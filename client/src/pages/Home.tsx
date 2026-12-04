@@ -3,7 +3,7 @@ import {
   Database, FileSpreadsheet, LayoutDashboard, Mail, Plus, Search, Settings2,
   Target, UploadCloud, Users, X,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -31,7 +31,17 @@ function TextAreaField({ label, value, onChange, placeholder }: { label: string;
 }
 
 function CurrencyField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="form-field"><span>{label}</span><input inputMode="numeric" value={value} placeholder="R$ 0,00" onChange={event => onChange(formatMoneyInput(event.target.value))} /></label>;
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Backspace" && event.key !== "Delete") return;
+    const input = event.currentTarget;
+    const digits = input.value.replace(/\D/g, "");
+    if (!digits) return;
+    event.preventDefault();
+    if (input.selectionStart !== input.selectionEnd) return onChange(formatMoneyInput(input.value.slice(0, input.selectionStart ?? 0) + input.value.slice(input.selectionEnd ?? input.value.length)));
+    onChange(formatMoneyInput(digits.slice(0, -1)));
+  };
+
+  return <label className="form-field"><span>{label}</span><input inputMode="numeric" value={value} placeholder="R$ 0,00" onKeyDown={handleKeyDown} onChange={event => onChange(formatMoneyInput(event.target.value))} /></label>;
 }
 
 export default function Home() {
