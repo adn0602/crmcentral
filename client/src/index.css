@@ -235,3 +235,8 @@ h1 { margin-bottom: 8px; font-family: Manrope, sans-serif; font-size: clamp(28px
 /* Identidade Alexandre Nascimento */
 .status-lost, .deal-card-foot .lost, .decision.active.reject { color: #b3261e; }
 .alert-danger { color: #b3261e; background: #fdebea; }
+.pipeline-helper { margin: -16px 0 18px; color: var(--ink-faint); font-size: 11px; }
+.deal-card[role="button"] { cursor: pointer; }
+.deal-card[role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.deal-card-top { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.deal-edit-label { color: var(--blue); }
