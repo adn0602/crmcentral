@@ -16,6 +16,7 @@ const currency = (value: number) => new Intl.NumberFormat("pt-BR", { style: "cur
 const moneyDigits = (value: string) => { const normalized = value.trim(); if (!normalized) return ""; const numeric = normalized.includes(",") ? normalized.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".") : normalized.replace(/[^\d-]/g, ""); const amount = Number(numeric); return Number.isFinite(amount) ? String(Math.round(amount)) : ""; };
 const parseMoney = (value: string) => Number(moneyDigits(value));
 const formatMoneyInput = (value: string) => { const digits = value.replace(/\D/g, ""); return digits ? currency(Number(digits)) : ""; };
+const formatIntegerInput = (value: string) => { const digits = value.replace(/\D/g, ""); return digits ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(Number(digits)) : ""; };
 const initials = (name: string) => name.split(" ").map(part => part[0]).join("").slice(0, 2).toUpperCase();
 type ImportField = "name" | "email" | "phone" | "profile" | "region" | "neighborhood" | "notes";
 type ImportMapping = Record<ImportField, string>;
@@ -37,8 +38,8 @@ function CurrencyField({ label, value, onChange }: { label: string; value: strin
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState(() => moneyDigits(value));
   useEffect(() => { if (!focused) setDraft(moneyDigits(value)); }, [value, focused]);
-  const displayValue = focused ? draft : (value ? formatMoneyInput(moneyDigits(value)) : "");
-  return <label className="form-field"><span>{label}</span><input inputMode="numeric" value={displayValue} placeholder="R$ 0,00" onFocus={() => { setFocused(true); setDraft(moneyDigits(value)); }} onChange={event => { const next = event.target.value.replace(/\D/g, ""); setDraft(next); onChange(next ? formatMoneyInput(next) : ""); }} onBlur={() => { setFocused(false); onChange(draft ? formatMoneyInput(draft) : ""); }} /></label>;
+  const displayValue = focused ? formatIntegerInput(draft) : (value ? formatMoneyInput(moneyDigits(value)) : "");
+  return <label className="form-field"><span>{label}</span><input inputMode="numeric" value={displayValue} placeholder="R$ 0,00" onFocus={() => { setFocused(true); setDraft(moneyDigits(value)); }} onChange={event => { const next = event.target.value.replace(/\D/g, ""); setDraft(next); onChange(next); }} onBlur={() => { setFocused(false); onChange(draft ? formatMoneyInput(draft) : ""); }} /></label>;
 }
 
 export default function Home() {
