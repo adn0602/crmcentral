@@ -185,7 +185,10 @@ h1 { margin-bottom: 8px; font-family: Manrope, sans-serif; font-size: clamp(28px
 .property-neighborhood-heading h3 { margin: 0; color: var(--blue); font-size: 12px; font-weight: 800; }
 .property-neighborhood-heading span { display: grid; place-items: center; min-width: 19px; height: 18px; border-radius: 5px; background: var(--blue-soft); }
 .property-card { padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); box-shadow: 0 2px 5px rgba(30,25,20,.025); }
-.property-card-top { display: flex; align-items: center; justify-content: space-between; color: var(--amber-deep); font-size: 9px; }
+.property-card-top { display: flex; align-items: center; justify-content: space-between; gap: 7px; color: var(--amber-deep); font-size: 9px; }
+.property-card-top > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.property-edit-button { flex: 0 0 auto; padding: 4px 7px; color: var(--blue); border: 1px solid #cbdced; border-radius: 5px; background: var(--blue-soft); font-size: 9px; font-weight: 800; }
+.property-edit-button:hover { color: #0f477b; background: #dcecfb; }
 .property-card h2 { margin: 17px 0 6px; font-family: Manrope, sans-serif; font-size: 15px; }
 .property-card p { min-height: 30px; color: #99958e; font-size: 10px; line-height: 1.45; }
 .property-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--line); color: #99958e; font-size: 9px; }

@@ -274,6 +274,43 @@ export async function createCrmProperty(input: { name: string; developer?: strin
   return rows[0] as PropertyRow;
 }
 
+export async function updateCrmProperty(id: string, input: { name?: string; developer?: string; region?: string; neighborhood?: string; address?: string; deliveryDate?: string; startingPrice?: string; typology?: string; linktreeUrl?: string; description?: string; imagesUrls?: string; videoUrl?: string }) {
+  const sql = getSql();
+  return sql.begin(async transaction => {
+    let developerId: string | null | undefined;
+    if (input.developer !== undefined) {
+      if (input.developer.trim()) {
+        const developer = await transaction`INSERT INTO public.parceiros (nome, tipo) VALUES (${input.developer.trim()}, 'incorporadora') RETURNING id::text AS id`;
+        developerId = String(developer[0].id);
+      } else developerId = null;
+    }
+    const updated = await transaction`
+      UPDATE public.empreendimentos SET
+        nome = COALESCE(${input.name?.trim() || null}, nome),
+        parceiro_id = CASE WHEN ${developerId !== undefined} THEN ${developerId ?? null} ELSE parceiro_id END,
+        regiao = CASE WHEN ${input.region !== undefined} THEN ${input.region?.trim() || null} ELSE regiao END,
+        bairro = CASE WHEN ${input.neighborhood !== undefined} THEN ${input.neighborhood?.trim() || null} ELSE bairro END,
+        endereco = CASE WHEN ${input.address !== undefined} THEN ${input.address?.trim() || null} ELSE endereco END,
+        entrega_prevista = CASE WHEN ${input.deliveryDate !== undefined} THEN ${input.deliveryDate || null} ELSE entrega_prevista END,
+        preco_a_partir = CASE WHEN ${input.startingPrice !== undefined} THEN ${input.startingPrice || null} ELSE preco_a_partir END,
+        linktree_url = CASE WHEN ${input.linktreeUrl !== undefined} THEN ${input.linktreeUrl?.trim() || null} ELSE linktree_url END,
+        descricao = CASE WHEN ${input.description !== undefined} THEN ${input.description?.trim() || null} ELSE descricao END,
+        imagens_urls = CASE WHEN ${input.imagesUrls !== undefined} THEN ${input.imagesUrls?.trim() || null} ELSE imagens_urls END,
+        video_url = CASE WHEN ${input.videoUrl !== undefined} THEN ${input.videoUrl?.trim() || null} ELSE video_url END,
+        updated_at = now()
+      WHERE id = ${id}
+      RETURNING id::text AS id
+    `;
+    if (!updated[0]) return undefined;
+    if (input.typology !== undefined) {
+      await transaction`DELETE FROM public.tipologias WHERE empreendimento_id = ${id}`;
+      if (input.typology.trim()) await transaction`INSERT INTO public.tipologias (empreendimento_id, nome, observacoes) VALUES (${id}, ${input.typology.trim()}, NULL)`;
+    }
+    const rows = await transaction`SELECT ${transaction.unsafe(propertyColumns())} FROM public.empreendimentos e LEFT JOIN public.parceiros p ON p.id = e.parceiro_id WHERE e.id = ${id} LIMIT 1`;
+    return rows[0] as PropertyRow | undefined;
+  });
+}
+
 export async function getCrmCounts() {
   const sql = getSql();
   const [contacts, leads, activities] = await Promise.all([
