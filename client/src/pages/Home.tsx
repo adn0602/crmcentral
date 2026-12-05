@@ -3,7 +3,7 @@ import {
   Database, FileSpreadsheet, LayoutDashboard, Mail, Plus, Search, Settings2,
   Target, UploadCloud, Users, X,
 } from "lucide-react";
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -13,7 +13,8 @@ const navItems: Array<[string, typeof LayoutDashboard, string]> = [["overview", 
 const propertyRegionOrder = ["Zona sul", "Centro", "Barra da Tijuca", "Recreio dos Bandeirantes", "Outras regiões"];
 const propertyNeighborhoodOrder: Record<string, string[]> = { "Zona sul": ["Gávea", "Leblon", "Ipanema", "Copacabana", "Laranjeiras", "Flamengo", "Botafogo", "Glória"], "Barra da Tijuca": ["Barra Olímpica"] };
 const currency = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-const parseMoney = (value: string) => Number(value.replace(/\D/g, ""));
+const moneyDigits = (value: string) => { const normalized = value.trim(); if (!normalized) return ""; const numeric = normalized.includes(",") ? normalized.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".") : normalized.replace(/[^\d-]/g, ""); const amount = Number(numeric); return Number.isFinite(amount) ? String(Math.round(amount)) : ""; };
+const parseMoney = (value: string) => Number(moneyDigits(value));
 const formatMoneyInput = (value: string) => { const digits = value.replace(/\D/g, ""); return digits ? currency(Number(digits)) : ""; };
 const initials = (name: string) => name.split(" ").map(part => part[0]).join("").slice(0, 2).toUpperCase();
 type ImportField = "name" | "email" | "phone" | "profile" | "region" | "neighborhood" | "notes";
@@ -33,17 +34,11 @@ function TextAreaField({ label, value, onChange, placeholder }: { label: string;
 }
 
 function CurrencyField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Backspace" && event.key !== "Delete") return;
-    const input = event.currentTarget;
-    const digits = input.value.replace(/\D/g, "");
-    if (!digits) return;
-    event.preventDefault();
-    if (input.selectionStart !== input.selectionEnd) return onChange(formatMoneyInput(input.value.slice(0, input.selectionStart ?? 0) + input.value.slice(input.selectionEnd ?? input.value.length)));
-    onChange(formatMoneyInput(digits.slice(0, -1)));
-  };
-
-  return <label className="form-field"><span>{label}</span><input inputMode="numeric" value={value} placeholder="R$ 0,00" onKeyDown={handleKeyDown} onChange={event => onChange(formatMoneyInput(event.target.value))} /></label>;
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(() => moneyDigits(value));
+  useEffect(() => { if (!focused) setDraft(moneyDigits(value)); }, [value, focused]);
+  const displayValue = focused ? draft : (value ? formatMoneyInput(moneyDigits(value)) : "");
+  return <label className="form-field"><span>{label}</span><input inputMode="numeric" value={displayValue} placeholder="R$ 0,00" onFocus={() => { setFocused(true); setDraft(moneyDigits(value)); }} onChange={event => { const next = event.target.value.replace(/\D/g, ""); setDraft(next); onChange(next ? formatMoneyInput(next) : ""); }} onBlur={() => { setFocused(false); onChange(draft ? formatMoneyInput(draft) : ""); }} /></label>;
 }
 
 export default function Home() {
