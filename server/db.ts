@@ -79,6 +79,7 @@ type ContactRow = {
   email: string | null;
   phone: string | null;
   normalizedPhone: string | null;
+  origin: string | null;
   profile: string | null;
   region: string | null;
   neighborhood: string | null;
@@ -165,6 +166,7 @@ const contactColumns = () => `
   email,
   telefone AS phone,
   telefone_normalizado AS "normalizedPhone",
+  origem AS origin,
   perfil AS profile,
   regiao_interesse AS region,
   bairros_interesse AS neighborhood,
