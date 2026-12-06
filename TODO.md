@@ -26,7 +26,8 @@
 
 ## Atividades — parcial
 - Histórico real, registro de atividade e conclusão/reabertura persistentes estão ativos.
-- Agenda com filtros, prazos avançados, edição e notificações ainda estão pendentes.
+- Data prevista concluída (2026-12-06): o formulário de atividade tem tipo fixo (Visita, Ligação, Reunião, Follow-up, Proposta, E-mail) e campo de data e hora prevista, persistido em public.atividades.data_prevista na criação e na edição (limpar o campo apaga a data); as listas de atividades mostram a data prevista com o rótulo "Prevista para" quando é futura. É a base para a regra "toda atividade com data vira evento na Agenda" — a sincronização com o Google Agenda é feita por fora, pela Ginga, e não dentro do app.
+- Agenda com filtros e notificações ainda estão pendentes.
 
 ## Fontes de dados e importação — parcial
 - Notion e Google Sheets continuam somente como preparação visual.

@@ -479,7 +479,7 @@ export async function updateCrmLead(id: string, input: Partial<{ stage: string; 
   return updated[0] as LeadRow | undefined;
 }
 
-export async function createCrmActivity(input: { contactId?: string; leadId?: string; type: string; notes?: string; nextAction?: string; stage?: string; occurredAt?: Date; nextActionAt?: Date }) {
+export async function createCrmActivity(input: { contactId?: string; leadId?: string; type: string; notes?: string; nextAction?: string; stage?: string; occurredAt?: Date; nextActionAt?: Date | null }) {
   const sql = getSql();
   const description = [input.notes?.trim(), input.nextAction?.trim() ? `Próxima ação: ${input.nextAction.trim()}` : ""].filter(Boolean).join("\n") || null;
   const linkedLeadId = input.leadId || (input.contactId ? (await ensureContactJourney(sql, input.contactId, "contato")).leadId : null);
@@ -495,7 +495,7 @@ export async function createCrmActivity(input: { contactId?: string; leadId?: st
   return created[0] as ActivityRow;
 }
 
-export async function updateCrmActivity(id: string, input: { type?: string; notes?: string; nextAction?: string; stage?: string; leadId?: string }) {
+export async function updateCrmActivity(id: string, input: { type?: string; notes?: string; nextAction?: string; nextActionAt?: Date | null; stage?: string; leadId?: string }) {
   const sql = getSql();
   const current = await sql`SELECT id::text AS id, cliente_id::text AS "contactId", negocio_id::text AS "leadId", descricao FROM public.atividades WHERE id = ${id} LIMIT 1`;
   if (!current[0]) return undefined;
@@ -505,6 +505,7 @@ export async function updateCrmActivity(id: string, input: { type?: string; note
     UPDATE public.atividades SET
       tipo = COALESCE(${input.type?.trim() || null}, tipo),
       descricao = CASE WHEN ${input.notes !== undefined || input.nextAction !== undefined} THEN ${description} ELSE descricao END,
+      data_prevista = CASE WHEN ${input.nextActionAt !== undefined} THEN ${input.nextActionAt || null} ELSE data_prevista END,
       negocio_id = COALESCE(${leadId || null}, negocio_id),
       updated_at = now()
     WHERE id = ${id}
