@@ -251,8 +251,14 @@ h1 { margin-bottom: 8px; font-family: Manrope, sans-serif; font-size: clamp(28px
 .status-lost, .deal-card-foot .lost, .decision.active.reject { color: #b3261e; }
 .alert-danger { color: #b3261e; background: #fdebea; }
 .pipeline-helper { margin: -16px 0 18px; color: var(--ink-faint); font-size: 11px; }
-.deal-card[role="button"] { cursor: pointer; }
+.deal-card[role="button"] { cursor: grab; }
 .deal-card[role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.kanban-column.drag-over { border-color: var(--amber); background: var(--amber-soft); box-shadow: 0 0 0 3px #fff3dc; }
+.deal-card.dragging { opacity: .55; border-color: var(--amber); box-shadow: 0 8px 18px rgba(217, 119, 6, .18); cursor: grabbing; }
+.temp-badge { display: inline-flex; align-items: center; margin-top: 8px; padding: 3px 7px; border-radius: 5px; font-size: 9px; font-weight: 800; }
+.temp-quente { color: #a33a32; background: #fdebea; }
+.temp-morno { color: #9c620f; background: #fff2d9; }
+.temp-frio { color: #52739a; background: #eaf2fb; }
 .deal-card-top { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .deal-edit-label { color: var(--blue); }
 

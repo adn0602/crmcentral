@@ -13,14 +13,16 @@
 ## Contatos e empresas — parcial
 - Busca e listagem persistentes estão ativas.
 - Criação persistente está ativa.
-- Edição e painel detalhado ainda precisam de formulário e ligação à mutation de atualização.
+- Edição concluída (2026-12-05): formulário pré-preenchido a partir da lista e da ficha do contato, ligado à mutation updateContact; fechar o modal sem salvar agora limpa o estado de edição (closeFormModal); updateContact bloqueia e-mail/telefone já usados por outro contato, com a mesma normalização da criação.
 - Filtros avançados, segmentação, paginação e responsável ainda estão pendentes.
 
 ## Funil de oportunidades — parcial
 - Kanban por etapa, contagens e total real do pipeline estão ativos; a esteira inclui Visita agendada, Venda concluída e Desistência de compra.
 - Criação persistente de negócio está ativa.
 - Novo negócio gera automaticamente uma atividade vinculada ao contato e ao negócio.
-- Edição, mudança de etapa por arrastar/soltar, probabilidade, responsáveis e histórico de transições ainda estão pendentes.
+- Mudança de etapa por arrastar/soltar concluída (2026-12-05): cartões arrastáveis com HTML5 nativo, sem dependência nova; coluna com estado visual de destino (drag-over); soltar em outra etapa chama a mutation updateLead existente, com status "perdido" para Desistência de compra e "aberto" nas demais; o clique continua abrindo a edição e Enter continua editando (o arrastar não abre o modal).
+- Temperatura concluída (2026-12-05): campo Quente/Morno/Frio no formulário do negócio, persistido em public.negocios.temperatura (migração supabase/migrations/20261205215500_add_temperatura_negocios.sql, a aplicar no Supabase antes do deploy) e exibido como selo no cartão do Kanban.
+- Probabilidade, responsáveis e histórico de transições ainda estão pendentes.
 
 ## Atividades — parcial
 - Histórico real, registro de atividade e conclusão/reabertura persistentes estão ativos.

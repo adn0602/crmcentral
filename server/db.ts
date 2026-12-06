@@ -181,7 +181,7 @@ const leadColumns = () => `
   cliente_id::text AS "contactId",
   etapa AS stage,
   status,
-  NULL::text AS temperature,
+  temperatura AS temperature,
   observacoes AS objective,
   valor::text AS "estimatedValue",
   proxima_acao AS "nextAction",
@@ -388,6 +388,12 @@ export async function updateCrmContact(id: string, input: Partial<{ name: string
   const hasPhone = input.phone !== undefined;
   const email = hasEmail ? normalizeEmail(input.email) : null;
   const phone = hasPhone ? normalizePhone(input.phone) : null;
+  // Mesma regra de deduplicação da criação: e-mail ou telefone já usados por
+  // outro contato bloqueiam a atualização, em vez de sobrescrever em silêncio.
+  if (email || phone) {
+    const duplicate = await sql`SELECT id::text AS id FROM public.clientes WHERE id <> ${id} AND ((${email ? sql`LOWER(email) = ${email}` : sql`FALSE`}) OR (${phone ? sql`telefone_normalizado = ${phone}` : sql`FALSE`})) LIMIT 1`;
+    if (duplicate[0]) throw new Error("Já existe outro contato com esse e-mail ou telefone");
+  }
   const result = await sql`
     UPDATE public.clientes SET
       nome = COALESCE(${input.name?.trim() || null}, nome),
@@ -431,6 +437,7 @@ export async function createCrmLead(input: { contactId: string; stage?: string; 
       UPDATE public.negocios SET
         etapa = COALESCE(${input.stage || null}, etapa),
         status = COALESCE(${input.status || null}, status),
+        temperatura = CASE WHEN ${input.temperature !== undefined} THEN ${input.temperature || null} ELSE temperatura END,
         observacoes = CASE WHEN ${input.objective !== undefined} THEN ${input.objective || null} ELSE observacoes END,
         valor = CASE WHEN ${input.estimatedValue !== undefined} THEN ${input.estimatedValue || null} ELSE valor END,
         proxima_acao = CASE WHEN ${input.nextAction !== undefined} THEN ${input.nextAction || null} ELSE proxima_acao END,
@@ -441,8 +448,8 @@ export async function createCrmLead(input: { contactId: string; stage?: string; 
     return updated[0] as LeadRow;
   }
   const result = await sql`
-    INSERT INTO public.negocios (cliente_id, etapa, status, valor, proxima_acao, observacoes)
-    VALUES (${input.contactId}, ${input.stage || "Novo lead"}, ${input.status || "aberto"}, ${input.estimatedValue || null}, ${input.nextAction || null}, ${input.objective || null})
+    INSERT INTO public.negocios (cliente_id, etapa, status, temperatura, valor, proxima_acao, observacoes)
+    VALUES (${input.contactId}, ${input.stage || "Novo lead"}, ${input.status || "aberto"}, ${input.temperature || null}, ${input.estimatedValue || null}, ${input.nextAction || null}, ${input.objective || null})
     RETURNING id::text AS id
   `;
   const created = await sql`SELECT ${sql.unsafe(leadColumns())} FROM public.negocios WHERE id = ${result[0].id} LIMIT 1`;
@@ -459,6 +466,7 @@ export async function updateCrmLead(id: string, input: Partial<{ stage: string; 
     UPDATE public.negocios SET
       etapa = COALESCE(${input.stage || null}, etapa),
       status = COALESCE(${input.status || null}, status),
+      temperatura = CASE WHEN ${input.temperature !== undefined} THEN ${input.temperature || null} ELSE temperatura END,
       observacoes = CASE WHEN ${input.objective !== undefined} THEN ${input.objective || null} ELSE observacoes END,
       valor = CASE WHEN ${input.estimatedValue !== undefined} THEN ${input.estimatedValue || null} ELSE valor END,
       proxima_acao = CASE WHEN ${input.nextAction !== undefined} THEN ${input.nextAction || null} ELSE proxima_acao END,
