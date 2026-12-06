@@ -39,7 +39,8 @@
 ## Portfólio imobiliário — parcial
 - Cadastro persistente de empreendimentos/imóveis com endereço, incorporadora, data de entrega, tipologias, valor inicial, descrição comercial, linktree, links de imagens e vídeo.
 - A categoria Imóveis está disponível no CRM e usa as tabelas imobiliárias existentes do Supabase.
-- Upload binário direto de imagens/vídeos e edição detalhada ainda estão pendentes; nesta versão são aceitos links públicos de mídia.
+- Otimização visual concluída (2026-12-06), sem mudança no banco: cartão do imóvel no estilo de anúncio de portal, com foto no topo (primeira URL de imagens, com contador de fotos e bloco "Sem foto" quando não há imagem), preço "A partir de" em destaque, endereço, entrega e tipologias como dados rápidos; ficha detalhada ao clicar no cartão, com galeria de fotos (miniaturas clicáveis), preço, endereço, Descrição, Tipologias, Mais informações e seção "Links importantes" bem visível (Linktree, Vídeo, Ver no mapa e cada link de imagem); botão Compartilhar na ficha copia um texto pronto para WhatsApp (nome, preço, endereço, entrega, tipologias, descrição e link); campo do formulário renomeado para "Links importantes (Linktree / anúncio / tabela)", sem campo novo no banco. Área, quartos, vagas, estoque e estágio não existem nos campos atuais e não são exibidos.
+- Upload binário direto de imagens/vídeos ainda está pendente; nesta versão são aceitos links públicos de mídia.
 
 ## Segurança e produção — pendente
 - As consultas e mutations CRM ainda precisam ser restritas à sessão autenticada Manus e a um escopo de workspace.
