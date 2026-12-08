@@ -84,6 +84,7 @@ type ContactRow = {
   region: string | null;
   neighborhood: string | null;
   notes: string | null;
+  businessFront: string | null;
   dedupeStatus: "clear" | "review" | "merged";
   createdAt: Date;
   updatedAt: Date;
@@ -98,6 +99,7 @@ type LeadRow = {
   objective: string | null;
   estimatedValue: string | null;
   nextAction: string | null;
+  businessFront: string | null;
   enteredAt: Date;
   lastInteractionAt: Date | null;
   createdAt: Date;
@@ -128,6 +130,7 @@ type PropertyRow = {
   startingPrice: string | null;
   typology: string | null;
   linktreeUrl: string | null;
+  linkMaterialDrive: string | null;
   description: string | null;
   imagesUrls: string | null;
   videoUrl: string | null;
@@ -171,6 +174,7 @@ const contactColumns = () => `
   regiao_interesse AS region,
   bairros_interesse AS neighborhood,
   observacoes AS notes,
+  frente_negocio AS "businessFront",
   'clear'::text AS "dedupeStatus",
   created_at AS "createdAt",
   updated_at AS "updatedAt"
@@ -185,6 +189,7 @@ const leadColumns = () => `
   observacoes AS objective,
   valor::text AS "estimatedValue",
   proxima_acao AS "nextAction",
+  frente_negocio AS "businessFront",
   created_at AS "enteredAt",
   updated_at AS "lastInteractionAt",
   created_at AS "createdAt",
@@ -215,6 +220,7 @@ const propertyColumns = () => `
   e.preco_a_partir::text AS "startingPrice",
   COALESCE((SELECT string_agg(t.nome, ', ' ORDER BY t.nome) FROM public.tipologias t WHERE t.empreendimento_id = e.id), '') AS typology,
   e.linktree_url AS "linktreeUrl",
+  e.link_material_drive AS "linkMaterialDrive",
   e.descricao AS description,
   e.imagens_urls AS "imagesUrls",
   e.video_url AS "videoUrl",
@@ -259,7 +265,7 @@ export async function listCrmProperties(): Promise<PropertyRow[]> {
   return rows as unknown as PropertyRow[];
 }
 
-export async function createCrmProperty(input: { name: string; developer?: string; region?: string; neighborhood?: string; address?: string; deliveryDate?: string; startingPrice?: string; typology?: string; linktreeUrl?: string; description?: string; imagesUrls?: string; videoUrl?: string }) {
+export async function createCrmProperty(input: { name: string; developer?: string; region?: string; neighborhood?: string; address?: string; deliveryDate?: string; startingPrice?: string; typology?: string; linktreeUrl?: string; linkMaterialDrive?: string; description?: string; imagesUrls?: string; videoUrl?: string }) {
   const sql = getSql();
   let developerId: string | null = null;
   if (input.developer?.trim()) {
@@ -267,8 +273,8 @@ export async function createCrmProperty(input: { name: string; developer?: strin
     developerId = String(developer[0].id);
   }
   const created = await sql`
-    INSERT INTO public.empreendimentos (nome, parceiro_id, regiao, bairro, endereco, entrega_prevista, preco_a_partir, linktree_url, descricao, imagens_urls, video_url)
-    VALUES (${input.name.trim()}, ${developerId}, ${input.region?.trim() || null}, ${input.neighborhood?.trim() || null}, ${input.address?.trim() || null}, ${input.deliveryDate || null}, ${input.startingPrice || null}, ${input.linktreeUrl?.trim() || null}, ${input.description?.trim() || null}, ${input.imagesUrls?.trim() || null}, ${input.videoUrl?.trim() || null})
+    INSERT INTO public.empreendimentos (nome, parceiro_id, regiao, bairro, endereco, entrega_prevista, preco_a_partir, linktree_url, link_material_drive, descricao, imagens_urls, video_url)
+    VALUES (${input.name.trim()}, ${developerId}, ${input.region?.trim() || null}, ${input.neighborhood?.trim() || null}, ${input.address?.trim() || null}, ${input.deliveryDate || null}, ${input.startingPrice || null}, ${input.linktreeUrl?.trim() || null}, ${input.linkMaterialDrive?.trim() || null}, ${input.description?.trim() || null}, ${input.imagesUrls?.trim() || null}, ${input.videoUrl?.trim() || null})
     RETURNING id::text AS id
   `;
   if (input.typology?.trim()) await sql`INSERT INTO public.tipologias (empreendimento_id, nome, observacoes) VALUES (${created[0].id}, ${input.typology.trim()}, NULL)`;
@@ -276,7 +282,7 @@ export async function createCrmProperty(input: { name: string; developer?: strin
   return rows[0] as PropertyRow;
 }
 
-export async function updateCrmProperty(id: string, input: { name?: string; developer?: string; region?: string; neighborhood?: string; address?: string; deliveryDate?: string; startingPrice?: string; typology?: string; linktreeUrl?: string; description?: string; imagesUrls?: string; videoUrl?: string }) {
+export async function updateCrmProperty(id: string, input: { name?: string; developer?: string; region?: string; neighborhood?: string; address?: string; deliveryDate?: string; startingPrice?: string; typology?: string; linktreeUrl?: string; linkMaterialDrive?: string; description?: string; imagesUrls?: string; videoUrl?: string }) {
   const sql = getSql();
   return sql.begin(async transaction => {
     let developerId: string | null | undefined;
@@ -296,6 +302,7 @@ export async function updateCrmProperty(id: string, input: { name?: string; deve
         entrega_prevista = CASE WHEN ${input.deliveryDate !== undefined} THEN ${input.deliveryDate || null} ELSE entrega_prevista END,
         preco_a_partir = CASE WHEN ${input.startingPrice !== undefined} THEN ${input.startingPrice || null} ELSE preco_a_partir END,
         linktree_url = CASE WHEN ${input.linktreeUrl !== undefined} THEN ${input.linktreeUrl?.trim() || null} ELSE linktree_url END,
+        link_material_drive = CASE WHEN ${input.linkMaterialDrive !== undefined} THEN ${input.linkMaterialDrive?.trim() || null} ELSE link_material_drive END,
         descricao = CASE WHEN ${input.description !== undefined} THEN ${input.description?.trim() || null} ELSE descricao END,
         imagens_urls = CASE WHEN ${input.imagesUrls !== undefined} THEN ${input.imagesUrls?.trim() || null} ELSE imagens_urls END,
         video_url = CASE WHEN ${input.videoUrl !== undefined} THEN ${input.videoUrl?.trim() || null} ELSE video_url END,
@@ -330,6 +337,8 @@ export async function getCrmCounts() {
 
 const normalizeEmail = (value?: string | null) => value?.trim().toLowerCase() || null;
 const normalizePhone = (value?: string | null) => value?.replace(/\D/g, "") || null;
+// Só os dois valores válidos entram no banco; qualquer outro vira Imobiliário.
+const normalizeBusinessFront = (value?: string | null) => value === "Assistência Técnica" ? "Assistência Técnica" : "Imobiliário";
 
 async function ensureContactJourney(sql: ReturnType<typeof postgres>, contactId: string, contactName: string) {
   const existingLead = await sql`
@@ -360,7 +369,7 @@ async function ensureContactJourney(sql: ReturnType<typeof postgres>, contactId:
   return { leadId: String(leadId) };
 }
 
-export async function createCrmContact(input: { name: string; email?: string; phone?: string; profile?: string; region?: string; neighborhood?: string; notes?: string }) {
+export async function createCrmContact(input: { name: string; email?: string; phone?: string; profile?: string; region?: string; neighborhood?: string; notes?: string; businessFront?: string }) {
   const sql = getSql();
   const email = normalizeEmail(input.email);
   const phone = normalizePhone(input.phone);
@@ -373,8 +382,8 @@ export async function createCrmContact(input: { name: string; email?: string; ph
   }
 
   const result = await sql`
-    INSERT INTO public.clientes (nome, email, telefone, telefone_normalizado, perfil, regiao_interesse, bairros_interesse, observacoes)
-    VALUES (${input.name.trim()}, ${email}, ${input.phone?.trim() || null}, ${phone}, ${input.profile?.trim() || null}, ${input.region?.trim() || null}, ${input.neighborhood?.trim() || null}, ${input.notes?.trim() || null})
+    INSERT INTO public.clientes (nome, email, telefone, telefone_normalizado, perfil, regiao_interesse, bairros_interesse, observacoes, frente_negocio)
+    VALUES (${input.name.trim()}, ${email}, ${input.phone?.trim() || null}, ${phone}, ${input.profile?.trim() || null}, ${input.region?.trim() || null}, ${input.neighborhood?.trim() || null}, ${input.notes?.trim() || null}, ${normalizeBusinessFront(input.businessFront)})
     RETURNING id::text AS id
   `;
   const created = await sql`SELECT ${sql.unsafe(contactColumns())} FROM public.clientes WHERE id = ${result[0].id} LIMIT 1`;
@@ -382,7 +391,7 @@ export async function createCrmContact(input: { name: string; email?: string; ph
   return { ...(created[0] as ContactRow), ...journey, duplicate: false };
 }
 
-export async function updateCrmContact(id: string, input: Partial<{ name: string; email: string; phone: string; profile: string; region: string; neighborhood: string; notes: string }>) {
+export async function updateCrmContact(id: string, input: Partial<{ name: string; email: string; phone: string; profile: string; region: string; neighborhood: string; notes: string; businessFront: string }>) {
   const sql = getSql();
   const hasEmail = input.email !== undefined;
   const hasPhone = input.phone !== undefined;
@@ -404,6 +413,7 @@ export async function updateCrmContact(id: string, input: Partial<{ name: string
       regiao_interesse = CASE WHEN ${input.region !== undefined} THEN ${input.region?.trim() || null} ELSE regiao_interesse END,
       bairros_interesse = CASE WHEN ${input.neighborhood !== undefined} THEN ${input.neighborhood?.trim() || null} ELSE bairros_interesse END,
       observacoes = CASE WHEN ${input.notes !== undefined} THEN ${input.notes?.trim() || null} ELSE observacoes END,
+      frente_negocio = CASE WHEN ${input.businessFront !== undefined} THEN ${normalizeBusinessFront(input.businessFront)} ELSE frente_negocio END,
       updated_at = now()
     WHERE id = ${id}
     RETURNING id::text AS id
@@ -429,7 +439,7 @@ export async function deleteCrmContact(id: string) {
   });
 }
 
-export async function createCrmLead(input: { contactId: string; stage?: string; status?: string; temperature?: string; objective?: string; estimatedValue?: string; nextAction?: string }) {
+export async function createCrmLead(input: { contactId: string; stage?: string; status?: string; temperature?: string; objective?: string; estimatedValue?: string; nextAction?: string; businessFront?: string }) {
   const sql = getSql();
   const existing = await sql`SELECT id::text AS id FROM public.negocios WHERE cliente_id = ${input.contactId} ORDER BY updated_at DESC LIMIT 1`;
   if (existing[0]) {
@@ -441,6 +451,7 @@ export async function createCrmLead(input: { contactId: string; stage?: string; 
         observacoes = CASE WHEN ${input.objective !== undefined} THEN ${input.objective || null} ELSE observacoes END,
         valor = CASE WHEN ${input.estimatedValue !== undefined} THEN ${input.estimatedValue || null} ELSE valor END,
         proxima_acao = CASE WHEN ${input.nextAction !== undefined} THEN ${input.nextAction || null} ELSE proxima_acao END,
+        frente_negocio = CASE WHEN ${input.businessFront !== undefined} THEN ${normalizeBusinessFront(input.businessFront)} ELSE frente_negocio END,
         updated_at = now()
       WHERE id = ${existing[0].id}
     `;
@@ -448,8 +459,8 @@ export async function createCrmLead(input: { contactId: string; stage?: string; 
     return updated[0] as LeadRow;
   }
   const result = await sql`
-    INSERT INTO public.negocios (cliente_id, etapa, status, temperatura, valor, proxima_acao, observacoes)
-    VALUES (${input.contactId}, ${input.stage || "Novo lead"}, ${input.status || "aberto"}, ${input.temperature || null}, ${input.estimatedValue || null}, ${input.nextAction || null}, ${input.objective || null})
+    INSERT INTO public.negocios (cliente_id, etapa, status, temperatura, valor, proxima_acao, observacoes, frente_negocio)
+    VALUES (${input.contactId}, ${input.stage || "Novo lead"}, ${input.status || "aberto"}, ${input.temperature || null}, ${input.estimatedValue || null}, ${input.nextAction || null}, ${input.objective || null}, ${normalizeBusinessFront(input.businessFront)})
     RETURNING id::text AS id
   `;
   const created = await sql`SELECT ${sql.unsafe(leadColumns())} FROM public.negocios WHERE id = ${result[0].id} LIMIT 1`;
@@ -460,7 +471,7 @@ export async function createCrmLead(input: { contactId: string; stage?: string; 
   return created[0] as LeadRow;
 }
 
-export async function updateCrmLead(id: string, input: Partial<{ stage: string; status: string; temperature: string; objective: string; estimatedValue: string; nextAction: string }>) {
+export async function updateCrmLead(id: string, input: Partial<{ stage: string; status: string; temperature: string; objective: string; estimatedValue: string; nextAction: string; businessFront: string }>) {
   const sql = getSql();
   const result = await sql`
     UPDATE public.negocios SET
@@ -470,6 +481,7 @@ export async function updateCrmLead(id: string, input: Partial<{ stage: string; 
       observacoes = CASE WHEN ${input.objective !== undefined} THEN ${input.objective || null} ELSE observacoes END,
       valor = CASE WHEN ${input.estimatedValue !== undefined} THEN ${input.estimatedValue || null} ELSE valor END,
       proxima_acao = CASE WHEN ${input.nextAction !== undefined} THEN ${input.nextAction || null} ELSE proxima_acao END,
+      frente_negocio = CASE WHEN ${input.businessFront !== undefined} THEN ${normalizeBusinessFront(input.businessFront)} ELSE frente_negocio END,
       updated_at = now()
     WHERE id = ${id}
     RETURNING id::text AS id

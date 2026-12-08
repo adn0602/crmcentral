@@ -19,6 +19,27 @@ export function createApp() {
 
   registerOAuthRoutes(app);
 
+  // A página de captura do site chama o tRPC direto do navegador do visitante.
+  // Só a origem do site é liberada; qualquer outra origem não recebe o
+  // cabeçalho e o navegador bloqueia a chamada. A API em si continua sem
+  // autenticação (procedures públicas), como já era — o CORS só controla
+  // quem pode chamá-la a partir de uma página web.
+  const CAPTURE_SITE_ORIGIN = "https://site-corretor-seven.vercel.app";
+  app.use("/api/trpc", (req, res, next) => {
+    if (req.headers.origin === CAPTURE_SITE_ORIGIN) {
+      res.setHeader("Access-Control-Allow-Origin", CAPTURE_SITE_ORIGIN);
+      res.setHeader("Vary", "Origin");
+    }
+    if (req.method === "OPTIONS") {
+      res.setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+      res.setHeader("Access-Control-Max-Age", "86400");
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(
     "/api/trpc",
     createExpressMiddleware({
