@@ -84,6 +84,9 @@ button:not(:disabled), a[href] { cursor: pointer; }
 .top-search { width: 224px; height: 35px; padding: 0 9px; }
 .top-search input, .local-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 11px; }
 .top-search input::placeholder, .local-search input::placeholder { color: #aaa69e; }
+.local-search .search-clear { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; color: #9d9a93; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.local-search .search-clear:hover { color: var(--ink); background: #f1efeb; }
+.toolbar .count-label { align-self: center; margin-left: 0; white-space: nowrap; }
 kbd { padding: 2px 5px; color: #aba7a0; border: 1px solid #e6e3dc; border-radius: 4px; background: #faf9f6; font-size: 9px; white-space: nowrap; }
 .icon-button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; color: #89857e; border: 1px solid transparent; border-radius: 8px; background: transparent; }
 .icon-button:hover { color: var(--ink); border-color: var(--line); background: var(--white); }
