@@ -341,15 +341,18 @@ export async function updateCrmProperty(id: string, input: { name?: string; deve
 
 export async function getCrmCounts() {
   const sql = getSql();
-  const [contacts, leads, activities] = await Promise.all([
-    sql`SELECT COUNT(*)::int AS value FROM public.clientes`,
-    sql`SELECT COUNT(*)::int AS value FROM public.negocios`,
-    sql`SELECT COUNT(*)::int AS value FROM public.atividades`,
-  ]);
+  // Query única com subselects: Promise.all sobre max:1 via pooler de
+  // transações pendura até QUERY_TIMEOUT; uma query só responde em <1s.
+  const rows = await sql`
+    SELECT
+      (SELECT COUNT(*)::int FROM public.clientes) AS contacts,
+      (SELECT COUNT(*)::int FROM public.negocios) AS leads,
+      (SELECT COUNT(*)::int FROM public.atividades) AS activities
+  `;
   return {
-    contacts: Number(contacts[0]?.value ?? 0),
-    leads: Number(leads[0]?.value ?? 0),
-    activities: Number(activities[0]?.value ?? 0),
+    contacts: Number(rows[0]?.contacts ?? 0),
+    leads: Number(rows[0]?.leads ?? 0),
+    activities: Number(rows[0]?.activities ?? 0),
     sources: 0,
   };
 }
