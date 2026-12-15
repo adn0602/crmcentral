@@ -109,13 +109,20 @@ export default function Adneletro() {
   const abrirForm = () => { setForm(emptyForm()); setClienteModo("novo"); setShowForm(true); };
   const fecharForm = () => { setShowForm(false); setForm(emptyForm()); setClienteModo("novo"); };
 
-  const clientes = trpc.adn.listClientes.useQuery();
-  const ordens = trpc.adn.listOrdens.useQuery();
+  const clientes = trpc.adn.listClientes.useQuery(undefined, { staleTime: 0, refetchOnMount: "always" });
+  const ordens = trpc.adn.listOrdens.useQuery(undefined, { staleTime: 0, refetchOnMount: "always" });
+  // Dashboard, esteira e listas derivam destas duas queries. Toda mutação:
+  // 1) grava o retorno do servidor direto no cache (atualiza na hora, sem
+  //    depender do refetch) e 2) invalida para refetch de confirmação.
   const invalidate = () => { void utils.adn.listOrdens.invalidate(); void utils.adn.listClientes.invalidate(); };
-  const createCliente = trpc.adn.createCliente.useMutation({ onError: e => toast.error(e.message) });
-  const createOrdem = trpc.adn.createOrdem.useMutation({ onSuccess: () => { toast.success("Ordem de serviço criada"); fecharForm(); invalidate(); }, onError: e => toast.error(e.message) });
-  const updateCliente = trpc.adn.updateCliente.useMutation({ onSuccess: () => { toast.success("Cliente atualizado"); setEditCliente(null); invalidate(); }, onError: e => toast.error(e.message) });
-  const updateOrdem = trpc.adn.updateOrdem.useMutation({ onSuccess: () => { toast.success("Ordem atualizada"); invalidate(); }, onError: e => toast.error(e.message) });
+  const patchOrdem = (ordem: NonNullable<Awaited<ReturnType<typeof utils.adn.listOrdens.fetch>>>[number]) =>
+    utils.adn.listOrdens.setData(undefined, old => [ordem, ...(old ?? []).filter(o => o.id !== ordem.id)]);
+  const patchCliente = (cliente: NonNullable<Awaited<ReturnType<typeof utils.adn.listClientes.fetch>>>[number]) =>
+    utils.adn.listClientes.setData(undefined, old => [cliente, ...(old ?? []).filter(c => c.id !== cliente.id)]);
+  const createCliente = trpc.adn.createCliente.useMutation({ onSuccess: c => { patchCliente(c); invalidate(); }, onError: e => toast.error(e.message) });
+  const createOrdem = trpc.adn.createOrdem.useMutation({ onSuccess: o => { toast.success("Ordem de serviço criada"); fecharForm(); patchOrdem(o); invalidate(); }, onError: e => toast.error(e.message) });
+  const updateCliente = trpc.adn.updateCliente.useMutation({ onSuccess: c => { toast.success("Cliente atualizado"); setEditCliente(null); if (c) patchCliente(c); invalidate(); }, onError: e => toast.error(e.message) });
+  const updateOrdem = trpc.adn.updateOrdem.useMutation({ onSuccess: o => { toast.success("Ordem atualizada"); if (o) patchOrdem(o); invalidate(); }, onError: e => toast.error(e.message) });
 
   const erroBanco = clientes.error || ordens.error;
   const rows = useMemo(() => (ordens.data ?? []).filter(o =>

@@ -66,6 +66,9 @@ const trpcClient = trpc.createClient({
         return globalThis.fetch(input, {
           ...(init ?? {}),
           credentials: "include",
+          // Nunca servir leitura tRPC de cache HTTP: após uma mutação, o
+          // refetch precisa trazer o estado atual do banco.
+          cache: "no-store",
         });
       },
     }),
