@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
-import { approveCrmImport, createCrmActivity, createCrmContact, createCrmLead, createCrmProperty, deleteCrmContact, getCrmCounts, listCrmActivities, listCrmContacts, listCrmLeads, listCrmProperties, listCrmSources, previewCrmImport, searchCrmContacts, setCrmActivityCompleted, updateCrmActivity, updateCrmContact, updateCrmLead, updateCrmProperty } from "./db";
+import { approveCrmImport, createAdnCliente, createAdnOrdem, createCrmActivity, createCrmContact, createCrmLead, createCrmProperty, deleteCrmContact, getCrmCounts, listAdnClientes, listAdnOrdens, listCrmActivities, listCrmContacts, listCrmLeads, listCrmProperties, listCrmSources, previewCrmImport, searchCrmContacts, setCrmActivityCompleted, updateAdnCliente, updateAdnOrdem, updateCrmActivity, updateCrmContact, updateCrmLead, updateCrmProperty } from "./db";
 import { z } from "zod";
 
 export const appRouter = router({
@@ -40,6 +40,15 @@ export const appRouter = router({
     approveImport: publicProcedure.input(z.object({ importId: z.string().uuid(), decisions: z.array(z.object({ rowNumber: z.number().int().positive(), decision: z.enum(["approve", "reject"]) })) })).mutation(({ input }) => approveCrmImport(input)),
   }),
 
+  // Adneletro Soluções — assistência técnica, separado do corretor
+  adn: router({
+    listClientes: publicProcedure.query(() => listAdnClientes()),
+    createCliente: publicProcedure.input(z.object({ nome: z.string().min(2), telefone: z.string().optional(), endereco: z.string().optional(), bairro: z.string().optional(), observacoes: z.string().optional() })).mutation(({ input }) => createAdnCliente(input)),
+    updateCliente: publicProcedure.input(z.object({ id: z.string().uuid(), data: z.object({ nome: z.string().min(2).optional(), telefone: z.string().optional(), endereco: z.string().optional(), bairro: z.string().optional(), observacoes: z.string().optional() }) })).mutation(({ input }) => updateAdnCliente(input.id, input.data)),
+    listOrdens: publicProcedure.input(z.object({ status: z.enum(["orcamento", "aguardando_aprovacao", "aguardando_peca", "em_conserto", "pronto", "entregue", "cancelado"]).optional() }).optional()).query(({ input }) => listAdnOrdens(input?.status)),
+    createOrdem: publicProcedure.input(z.object({ clienteId: z.string().uuid(), aparelho: z.enum(["geladeira frost free", "side by side", "freezer", "lava e seca", "lavadora", "outro"]), marcaModelo: z.string().optional(), defeitoRelatado: z.string().optional(), diagnostico: z.string().optional(), orcamentoValor: z.string().optional(), orcamentoAprovado: z.boolean().optional(), status: z.enum(["orcamento", "aguardando_aprovacao", "aguardando_peca", "em_conserto", "pronto", "entregue", "cancelado"]).optional(), garantiaMeses: z.number().int().min(0).max(120).nullable().optional(), dataEntrega: z.string().nullable().optional(), observacoes: z.string().optional() })).mutation(({ input }) => createAdnOrdem(input)),
+    updateOrdem: publicProcedure.input(z.object({ id: z.string().uuid(), data: z.object({ aparelho: z.enum(["geladeira frost free", "side by side", "freezer", "lava e seca", "lavadora", "outro"]).optional(), marcaModelo: z.string().optional(), defeitoRelatado: z.string().optional(), diagnostico: z.string().optional(), orcamentoValor: z.string().optional(), orcamentoAprovado: z.boolean().optional(), status: z.enum(["orcamento", "aguardando_aprovacao", "aguardando_peca", "em_conserto", "pronto", "entregue", "cancelado"]).optional(), garantiaMeses: z.number().int().min(0).max(120).nullable().optional(), dataEntrega: z.string().nullable().optional(), observacoes: z.string().optional() }) })).mutation(({ input }) => updateAdnOrdem(input.id, input.data)),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

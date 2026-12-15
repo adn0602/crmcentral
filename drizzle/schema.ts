@@ -1,4 +1,4 @@
-import { integer, index, numeric, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, date, integer, index, numeric, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 const userRole = pgEnum("user_role", ["user", "admin"]);
 const sourceKind = pgEnum("crm_source_kind", ["notion", "google_sheets", "file", "manual"]);
@@ -114,3 +114,36 @@ export type CrmContact = typeof crmContacts.$inferSelect;
 export type CrmLead = typeof crmLeads.$inferSelect;
 export type CrmActivity = typeof crmActivities.$inferSelect;
 export type CrmSource = typeof crmSources.$inferSelect;
+
+// ===== Adneletro Soluções (assistência técnica) — módulo separado do corretor =====
+// Tabelas reais criadas pela migration manual migrations-adneletro.sql (após aprovação).
+export const adnClientes = pgTable("adn_clientes", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  nome: varchar("nome", { length: 180 }).notNull(),
+  telefone: varchar("telefone", { length: 40 }),
+  endereco: text("endereco"),
+  bairro: varchar("bairro", { length: 160 }),
+  observacoes: text("observacoes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const adnOrdens = pgTable("adn_ordens", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  clienteId: uuid("cliente_id").notNull().references(() => adnClientes.id),
+  aparelho: varchar("aparelho", { length: 60 }).notNull(),
+  marcaModelo: varchar("marca_modelo", { length: 180 }),
+  defeitoRelatado: text("defeito_relatado"),
+  diagnostico: text("diagnostico"),
+  orcamentoValor: numeric("orcamento_valor", { precision: 12, scale: 2 }),
+  orcamentoAprovado: boolean("orcamento_aprovado").default(false).notNull(),
+  status: varchar("status", { length: 40 }).default("orcamento").notNull(),
+  garantiaMeses: integer("garantia_meses"),
+  dataEntrega: date("data_entrega"),
+  observacoes: text("observacoes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => ({ clienteIdx: index("adn_ordens_cliente_idx").on(table.clienteId), statusIdx: index("adn_ordens_status_idx").on(table.status) }));
+
+export type AdnCliente = typeof adnClientes.$inferSelect;
+export type AdnOrdem = typeof adnOrdens.$inferSelect;
