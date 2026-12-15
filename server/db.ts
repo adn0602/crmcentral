@@ -14,6 +14,13 @@ const pgOptions = {
   idle_timeout: 20,
   connect_timeout: 10,
   max_lifetime: 60 * 5,
+  // Pooler do Supabase (porta 6543) exige SSL; sem isso a conexão pendura
+  // até o timeout da função no Vercel em vez de falhar com erro claro.
+  ssl: "require",
+  // Falha rápido com erro (QUERY_TIMEOUT/QUEUE_TIMEOUT) em vez de pendurar:
+  // nenhuma query normal do CRM passa de poucos segundos.
+  query_timeout: 30,
+  queue_timeout: 15,
 } as const;
 
 let _db: ReturnType<typeof drizzle> | null = null;
