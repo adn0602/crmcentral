@@ -637,11 +637,11 @@ export async function approveCrmImport(input: { importId: string; decisions: Arr
 }
 
 // ===== Adneletro Soluções =====
-export type AdnClienteRow = { id: string; nome: string; telefone: string | null; endereco: string | null; bairro: string | null; observacoes: string | null; createdAt: Date; updatedAt: Date };
-export type AdnOrdemRow = { id: string; clienteId: string; clienteNome: string; clienteTelefone: string | null; aparelho: string; marcaModelo: string | null; defeitoRelatado: string | null; diagnostico: string | null; orcamentoValor: string | null; orcamentoAprovado: boolean; status: string; garantiaMeses: number | null; dataEntrega: string | null; observacoes: string | null; createdAt: Date; updatedAt: Date };
+export type AdnClienteRow = { id: string; nome: string; telefone: string | null; endereco: string | null; bairro: string | null; origem: string | null; observacoes: string | null; createdAt: Date; updatedAt: Date };
+export type AdnOrdemRow = { id: string; clienteId: string; clienteNome: string; clienteTelefone: string | null; clienteEndereco: string | null; clienteBairro: string | null; clienteOrigem: string | null; aparelho: string; marcaModelo: string | null; defeitoRelatado: string | null; diagnostico: string | null; orcamentoValor: string | null; orcamentoAprovado: boolean; status: string; garantiaMeses: number | null; dataEntrega: string | null; observacoes: string | null; createdAt: Date; updatedAt: Date };
 
-const adnClienteColumns = `id::text AS id, nome, telefone, endereco, bairro, observacoes, created_at AS "createdAt", updated_at AS "updatedAt"`;
-const adnOrdemColumns = `o.id::text AS id, o.cliente_id::text AS "clienteId", c.nome AS "clienteNome", c.telefone AS "clienteTelefone", o.aparelho, o.marca_modelo AS "marcaModelo", o.defeito_relatado AS "defeitoRelatado", o.diagnostico, o.orcamento_valor::text AS "orcamentoValor", o.orcamento_aprovado AS "orcamentoAprovado", o.status, o.garantia_meses AS "garantiaMeses", o.data_entrega::text AS "dataEntrega", o.observacoes, o.created_at AS "createdAt", o.updated_at AS "updatedAt"`;
+const adnClienteColumns = `id::text AS id, nome, telefone, endereco, bairro, origem, observacoes, created_at AS "createdAt", updated_at AS "updatedAt"`;
+const adnOrdemColumns = `o.id::text AS id, o.cliente_id::text AS "clienteId", c.nome AS "clienteNome", c.telefone AS "clienteTelefone", c.endereco AS "clienteEndereco", c.bairro AS "clienteBairro", c.origem AS "clienteOrigem", o.aparelho, o.marca_modelo AS "marcaModelo", o.defeito_relatado AS "defeitoRelatado", o.diagnostico, o.orcamento_valor::text AS "orcamentoValor", o.orcamento_aprovado AS "orcamentoAprovado", o.status, o.garantia_meses AS "garantiaMeses", o.data_entrega::text AS "dataEntrega", o.observacoes, o.created_at AS "createdAt", o.updated_at AS "updatedAt"`;
 
 export async function listAdnClientes(): Promise<AdnClienteRow[]> {
   const sql = getSql();
@@ -649,16 +649,16 @@ export async function listAdnClientes(): Promise<AdnClienteRow[]> {
   return rows as unknown as AdnClienteRow[];
 }
 
-export async function createAdnCliente(input: { nome: string; telefone?: string; endereco?: string; bairro?: string; observacoes?: string }) {
+export async function createAdnCliente(input: { nome: string; telefone?: string; endereco?: string; bairro?: string; origem?: string; observacoes?: string }) {
   const sql = getSql();
   const rows = await sql`
-    INSERT INTO public.adn_clientes (nome, telefone, endereco, bairro, observacoes)
-    VALUES (${input.nome.trim()}, ${input.telefone?.trim() || null}, ${input.endereco?.trim() || null}, ${input.bairro?.trim() || null}, ${input.observacoes?.trim() || null})
+    INSERT INTO public.adn_clientes (nome, telefone, endereco, bairro, origem, observacoes)
+    VALUES (${input.nome.trim()}, ${input.telefone?.trim() || null}, ${input.endereco?.trim() || null}, ${input.bairro?.trim() || null}, ${input.origem?.trim() || null}, ${input.observacoes?.trim() || null})
     RETURNING ${sql.unsafe(adnClienteColumns)}`;
   return rows[0] as unknown as AdnClienteRow;
 }
 
-export async function updateAdnCliente(id: string, input: Partial<{ nome: string; telefone: string; endereco: string; bairro: string; observacoes: string }>) {
+export async function updateAdnCliente(id: string, input: Partial<{ nome: string; telefone: string; endereco: string; bairro: string; origem: string; observacoes: string }>) {
   const sql = getSql();
   const rows = await sql`
     UPDATE public.adn_clientes SET
@@ -666,6 +666,7 @@ export async function updateAdnCliente(id: string, input: Partial<{ nome: string
       telefone = CASE WHEN ${input.telefone !== undefined} THEN ${input.telefone?.trim() || null} ELSE telefone END,
       endereco = CASE WHEN ${input.endereco !== undefined} THEN ${input.endereco?.trim() || null} ELSE endereco END,
       bairro = CASE WHEN ${input.bairro !== undefined} THEN ${input.bairro?.trim() || null} ELSE bairro END,
+      origem = CASE WHEN ${input.origem !== undefined} THEN ${input.origem?.trim() || null} ELSE origem END,
       observacoes = CASE WHEN ${input.observacoes !== undefined} THEN ${input.observacoes?.trim() || null} ELSE observacoes END,
       updated_at = now()
     WHERE id = ${id}

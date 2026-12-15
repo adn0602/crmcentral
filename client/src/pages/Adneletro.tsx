@@ -13,6 +13,17 @@ const statusList = [
   ["cancelado", "Cancelado"],
 ] as const;
 type Status = (typeof statusList)[number][0];
+const origens = [
+  ["getninjas", "GetNinjas"],
+  ["whatsapp", "WhatsApp"],
+  ["indicacao", "Indicação"],
+  ["google", "Google"],
+  ["facebook", "Facebook"],
+  ["instagram", "Instagram"],
+  ["outro", "Outro"],
+] as const;
+type Origem = (typeof origens)[number][0];
+const origemLabel = (o: string | null) => origens.find(([k]) => k === o)?.[1] ?? null;
 const statusLabel = (s: string) => statusList.find(([k]) => k === s)?.[1] ?? s;
 const currency = (v: string | null) => (v ? Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—");
 const waLink = (phone: string | null) => {
@@ -35,25 +46,28 @@ const labelCls = "block text-xs font-semibold text-slate-600 mb-1";
 export default function Adneletro() {
   const utils = trpc.useUtils();
   const [filtro, setFiltro] = useState<Status | "todas">("todas");
+  const [filtroOrigem, setFiltroOrigem] = useState<Origem | "todas">("todas");
+  const [editCliente, setEditCliente] = useState<{ id: string; nome: string; telefone: string; endereco: string; bairro: string; origem: Origem | "" } | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [clienteModo, setClienteModo] = useState<"existente" | "novo">("novo");
-  const [form, setForm] = useState({ clienteId: "", nome: "", telefone: "", endereco: "", bairro: "", aparelho: "geladeira frost free" as (typeof aparelhos)[number], marcaModelo: "", defeitoRelatado: "", orcamentoValor: "", garantiaMeses: "3", status: "orcamento" as Status });
+  const [form, setForm] = useState({ clienteId: "", nome: "", telefone: "", endereco: "", bairro: "", origem: "whatsapp" as Origem, aparelho: "geladeira frost free" as (typeof aparelhos)[number], marcaModelo: "", defeitoRelatado: "", orcamentoValor: "", garantiaMeses: "3", status: "orcamento" as Status });
 
   const clientes = trpc.adn.listClientes.useQuery();
   const ordens = trpc.adn.listOrdens.useQuery(filtro === "todas" ? undefined : { status: filtro });
   const invalidate = () => { void utils.adn.listOrdens.invalidate(); void utils.adn.listClientes.invalidate(); };
   const createCliente = trpc.adn.createCliente.useMutation({ onError: e => toast.error(e.message) });
   const createOrdem = trpc.adn.createOrdem.useMutation({ onSuccess: () => { toast.success("Ordem de serviço criada"); setShowForm(false); invalidate(); }, onError: e => toast.error(e.message) });
+  const updateCliente = trpc.adn.updateCliente.useMutation({ onSuccess: () => { toast.success("Cliente atualizado"); setEditCliente(null); invalidate(); }, onError: e => toast.error(e.message) });
   const updateOrdem = trpc.adn.updateOrdem.useMutation({ onSuccess: () => { toast.success("Ordem atualizada"); invalidate(); }, onError: e => toast.error(e.message) });
 
   const erroBanco = clientes.error || ordens.error;
-  const rows = useMemo(() => ordens.data ?? [], [ordens.data]);
+  const rows = useMemo(() => (ordens.data ?? []).filter(o => filtroOrigem === "todas" || o.clienteOrigem === filtroOrigem), [ordens.data, filtroOrigem]);
 
   const submit = async () => {
     let clienteId = form.clienteId;
     if (clienteModo === "novo") {
       if (form.nome.trim().length < 2) return toast.error("Informe o nome do cliente");
-      const c = await createCliente.mutateAsync({ nome: form.nome, telefone: form.telefone, endereco: form.endereco, bairro: form.bairro });
+      const c = await createCliente.mutateAsync({ nome: form.nome, telefone: form.telefone, endereco: form.endereco, bairro: form.bairro, origem: form.origem });
       clienteId = c.id;
     }
     if (!clienteId) return toast.error("Selecione o cliente");
@@ -72,7 +86,7 @@ export default function Adneletro() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="bg-[#0b3d66] text-white px-4 py-4 flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold leading-tight">ADN Eletro Soluções</h1>
+          <h1 className="text-lg font-bold leading-tight">ADNELETRO Soluções</h1>
           <p className="text-xs text-blue-200">Ordens de serviço · orçamento · garantia</p>
         </div>
         <a href="/" className="text-xs underline text-blue-200">CRM corretor</a>
@@ -93,6 +107,14 @@ export default function Adneletro() {
           ))}
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-500">Origem:</span>
+          <button onClick={() => setFiltroOrigem("todas")} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filtroOrigem === "todas" ? "bg-emerald-700 text-white" : "bg-white border border-slate-300"}`}>Todas</button>
+          {origens.map(([k, label]) => (
+            <button key={k} onClick={() => setFiltroOrigem(k)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filtroOrigem === k ? "bg-emerald-700 text-white" : "bg-white border border-slate-300"}`}>{label}</button>
+          ))}
+        </div>
+
         <button onClick={() => setShowForm(v => !v)} className="w-full rounded-xl bg-[#0b3d66] py-3 text-sm font-bold text-white">
           {showForm ? "Fechar formulário" : "+ Nova ordem de serviço"}
         </button>
@@ -110,6 +132,11 @@ export default function Adneletro() {
                 <div><label className={labelCls}>Telefone / WhatsApp</label><input className={inputCls} inputMode="tel" value={form.telefone} onChange={e => setForm({ ...form, telefone: e.target.value })} placeholder="(21) 9xxxx-xxxx" /></div>
                 <div><label className={labelCls}>Endereço</label><input className={inputCls} value={form.endereco} onChange={e => setForm({ ...form, endereco: e.target.value })} /></div>
                 <div><label className={labelCls}>Bairro</label><input className={inputCls} value={form.bairro} onChange={e => setForm({ ...form, bairro: e.target.value })} placeholder="Barra da Tijuca, Recreio..." /></div>
+                <div><label className={labelCls}>Origem do lead</label>
+                  <select className={inputCls} value={form.origem} onChange={e => setForm({ ...form, origem: e.target.value as Origem })}>
+                    {origens.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                  </select>
+                </div>
               </div>
             ) : (
               <div><label className={labelCls}>Cliente</label>
@@ -151,8 +178,14 @@ export default function Adneletro() {
               <article key={o.id} className={`rounded-xl bg-white p-4 shadow-sm ${g && g.dias >= 0 && g.dias <= 30 ? "ring-2 ring-amber-400" : ""}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-bold">{o.clienteNome}</h2>
+                    <h2 className="font-bold">{o.clienteNome}{origemLabel(o.clienteOrigem) && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{origemLabel(o.clienteOrigem)}</span>}</h2>
                     <p className="text-sm capitalize">{o.aparelho}{o.marcaModelo ? ` · ${o.marcaModelo}` : ""}</p>
+                    {(o.clienteTelefone || o.clienteEndereco || o.clienteBairro) && (
+                      <p className="mt-1 text-sm text-slate-600">
+                        {o.clienteTelefone && <>{o.clienteTelefone}<br /></>}
+                        {[o.clienteEndereco, o.clienteBairro].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
                   </div>
                   <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-[#0b3d66]">{statusLabel(o.status)}</span>
                 </div>
@@ -180,6 +213,46 @@ export default function Adneletro() {
               </article>
             );
           })}
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-sm font-bold text-slate-700">Clientes ({(clientes.data ?? []).length})</h2>
+          {(clientes.data ?? []).filter(c => filtroOrigem === "todas" || c.origem === filtroOrigem).map(c => (
+            <article key={c.id} className="rounded-xl bg-white p-4 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-bold">{c.nome}{origemLabel(c.origem) && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{origemLabel(c.origem)}</span>}</h3>
+                  <p className="text-sm text-slate-600">
+                    {c.telefone ?? "sem telefone"}
+                    {(c.endereco || c.bairro) && <><br />{[c.endereco, c.bairro].filter(Boolean).join(" · ")}</>}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  {waLink(c.telefone) && <a href={waLink(c.telefone)!} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">WhatsApp</a>}
+                  <button onClick={() => setEditCliente({ id: c.id, nome: c.nome, telefone: c.telefone ?? "", endereco: c.endereco ?? "", bairro: c.bairro ?? "", origem: (c.origem as Origem) ?? "" })} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">Editar</button>
+                </div>
+              </div>
+              {editCliente?.id === c.id && (
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div><label className={labelCls}>Nome *</label><input className={inputCls} value={editCliente.nome} onChange={e => setEditCliente({ ...editCliente, nome: e.target.value })} /></div>
+                  <div><label className={labelCls}>Telefone / WhatsApp</label><input className={inputCls} inputMode="tel" value={editCliente.telefone} onChange={e => setEditCliente({ ...editCliente, telefone: e.target.value })} placeholder="(21) 9xxxx-xxxx" /></div>
+                  <div><label className={labelCls}>Endereço</label><input className={inputCls} value={editCliente.endereco} onChange={e => setEditCliente({ ...editCliente, endereco: e.target.value })} /></div>
+                  <div><label className={labelCls}>Bairro</label><input className={inputCls} value={editCliente.bairro} onChange={e => setEditCliente({ ...editCliente, bairro: e.target.value })} placeholder="Barra da Tijuca, Recreio..." /></div>
+                  <div><label className={labelCls}>Origem do lead</label>
+                    <select className={inputCls} value={editCliente.origem} onChange={e => setEditCliente({ ...editCliente, origem: e.target.value as Origem | "" })}>
+                      <option value="">Não informada</option>
+                      {origens.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button disabled={updateCliente.isPending} onClick={() => updateCliente.mutate({ id: editCliente.id, data: { nome: editCliente.nome, telefone: editCliente.telefone, endereco: editCliente.endereco, bairro: editCliente.bairro, ...(editCliente.origem ? { origem: editCliente.origem } : {}) } })} className="flex-1 rounded-lg bg-[#0b3d66] py-2.5 text-xs font-bold text-white disabled:opacity-60">Salvar</button>
+                    <button onClick={() => setEditCliente(null)} className="rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-bold">Cancelar</button>
+                  </div>
+                </div>
+              )}
+            </article>
+          ))}
+          {!clientes.isLoading && (clientes.data ?? []).length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">Nenhum cliente cadastrado ainda.</p>}
         </section>
       </main>
     </div>

@@ -123,6 +123,7 @@ export const adnClientes = pgTable("adn_clientes", {
   telefone: varchar("telefone", { length: 40 }),
   endereco: text("endereco"),
   bairro: varchar("bairro", { length: 160 }),
+  origem: varchar("origem", { length: 60 }),
   observacoes: text("observacoes"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
