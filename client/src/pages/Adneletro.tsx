@@ -112,8 +112,13 @@ export default function Adneletro() {
   const abrirForm = () => { setForm(emptyForm()); setClienteModo("novo"); setShowForm(true); };
   const fecharForm = () => { setShowForm(false); setForm(emptyForm()); setClienteModo("novo"); };
 
-  const clientes = trpc.adn.listClientes.useQuery(undefined, { staleTime: 0, refetchOnMount: "always" });
-  const ordens = trpc.adn.listOrdens.useQuery(undefined, { staleTime: 0, refetchOnMount: "always" });
+  // Retry automático: 2 novas tentativas com espera crescente antes de
+  // mostrar o erro (falha transitória de rede/banco não trava a tela).
+  const queryOpts = { staleTime: 0, refetchOnMount: "always" as const, retry: 2, retryDelay: (tentativa: number) => Math.min(1000 * 2 ** tentativa, 8000) };
+  const clientes = trpc.adn.listClientes.useQuery(undefined, queryOpts);
+  const ordens = trpc.adn.listOrdens.useQuery(undefined, queryOpts);
+  const tentandoDeNovo = clientes.isFetching || ordens.isFetching;
+  const tentarDeNovo = () => { void clientes.refetch(); void ordens.refetch(); };
   // Dashboard, esteira e listas derivam destas duas queries. Toda mutação:
   // 1) grava o retorno do servidor direto no cache (atualiza na hora, sem
   //    depender do refetch) e 2) invalida para refetch de confirmação.
@@ -183,9 +188,12 @@ export default function Adneletro() {
 
       <main className="mx-auto max-w-3xl px-4 py-4 space-y-4">
         {erroBanco && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            <strong>As tabelas da Adneletro ainda não existem no banco.</strong>
-            <p className="mt-1">Aplique a migration <code>migrations-adneletro.sql</code> no Supabase (após aprovação) para ativar clientes e ordens de serviço. Detalhe técnico: {erroBanco.message}</p>
+          <div className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900" role="alert">
+            <strong>Não consegui carregar os dados do banco.</strong>
+            <p className="mt-1">Clientes e ordens não foram apagados — a leitura falhou (rede ou banco lento). Toque em "Tentar de novo"; se persistir, aguarde um minuto e recarregue a página. Detalhe técnico: {erroBanco.message}</p>
+            <button onClick={tentarDeNovo} disabled={tentandoDeNovo} className="mt-3 rounded-lg bg-red-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+              {tentandoDeNovo ? "Tentando de novo..." : "Tentar de novo"}
+            </button>
           </div>
         )}
 
@@ -195,7 +203,7 @@ export default function Adneletro() {
             {dash.map(c => (
               <div key={c.label} className="rounded-xl bg-white p-3 shadow-sm">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{c.label}</p>
-                <p className="mt-1 text-xl font-bold text-[#0b3d66]">{c.valor}</p>
+                <p className="mt-1 text-xl font-bold text-[#0b3d66]">{ordens.isLoading ? "…" : c.valor}</p>
                 {"sub" in c && c.sub && <p className="text-[11px] text-slate-500">{c.sub}</p>}
               </div>
             ))}
@@ -272,7 +280,7 @@ export default function Adneletro() {
         )}
 
         <section className="space-y-3">
-          {ordens.isLoading && <p className="text-sm text-slate-500">Carregando ordens...</p>}
+          {ordens.isLoading && <p className="text-sm text-slate-500">Carregando ordens... buscando no banco, um instante.</p>}
           {!ordens.isLoading && !erroBanco && rows.length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">Nenhuma ordem de serviço neste filtro. Crie a primeira pelo botão acima.</p>}
           {rows.map(o => {
             const g = garantiaInfo(o.dataEntrega, o.garantiaMeses);
@@ -372,6 +380,7 @@ export default function Adneletro() {
 
         <section className="space-y-3">
           <h2 className="text-sm font-bold text-slate-700">Clientes ({(clientes.data ?? []).length})</h2>
+          {clientes.isLoading && <p className="text-sm text-slate-500">Carregando clientes... buscando no banco, um instante.</p>}
           {(clientes.data ?? []).filter(c => filtroOrigem === "todas" || c.origem === filtroOrigem).map(c => (
             <article key={c.id} className="rounded-xl bg-white p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3">
@@ -407,7 +416,7 @@ export default function Adneletro() {
               )}
             </article>
           ))}
-          {!clientes.isLoading && (clientes.data ?? []).length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">Nenhum cliente cadastrado ainda.</p>}
+          {!clientes.isLoading && !erroBanco && (clientes.data ?? []).length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">Nenhum cliente cadastrado ainda.</p>}
         </section>
       </main>
     
