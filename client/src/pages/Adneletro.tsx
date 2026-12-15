@@ -91,6 +91,9 @@ const reciboTexto = (o: Ordem) => {
   return linhas.join("\n");
 };
 
+// Formulário de nova ordem sempre abre limpo: nunca reaproveitar estado de abertura anterior.
+const emptyForm = () => ({ clienteId: "", nome: "", telefone: "", endereco: "", bairro: "", origem: "whatsapp" as Origem, aparelho: "geladeira frost free" as (typeof aparelhos)[number], marcaModelo: "", defeitoRelatado: "", orcamentoValor: "", garantiaMeses: "3", status: "orcamento" as Status });
+
 const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white";
 const labelCls = "block text-xs font-semibold text-slate-600 mb-1";
 
@@ -102,13 +105,15 @@ export default function Adneletro() {
   const [showForm, setShowForm] = useState(false);
   const [recibo, setRecibo] = useState<Ordem | null>(null);
   const [clienteModo, setClienteModo] = useState<"existente" | "novo">("novo");
-  const [form, setForm] = useState({ clienteId: "", nome: "", telefone: "", endereco: "", bairro: "", origem: "whatsapp" as Origem, aparelho: "geladeira frost free" as (typeof aparelhos)[number], marcaModelo: "", defeitoRelatado: "", orcamentoValor: "", garantiaMeses: "3", status: "orcamento" as Status });
+  const [form, setForm] = useState(emptyForm);
+  const abrirForm = () => { setForm(emptyForm()); setClienteModo("novo"); setShowForm(true); };
+  const fecharForm = () => { setShowForm(false); setForm(emptyForm()); setClienteModo("novo"); };
 
   const clientes = trpc.adn.listClientes.useQuery();
   const ordens = trpc.adn.listOrdens.useQuery();
   const invalidate = () => { void utils.adn.listOrdens.invalidate(); void utils.adn.listClientes.invalidate(); };
   const createCliente = trpc.adn.createCliente.useMutation({ onError: e => toast.error(e.message) });
-  const createOrdem = trpc.adn.createOrdem.useMutation({ onSuccess: () => { toast.success("Ordem de serviço criada"); setShowForm(false); invalidate(); }, onError: e => toast.error(e.message) });
+  const createOrdem = trpc.adn.createOrdem.useMutation({ onSuccess: () => { toast.success("Ordem de serviço criada"); fecharForm(); invalidate(); }, onError: e => toast.error(e.message) });
   const updateCliente = trpc.adn.updateCliente.useMutation({ onSuccess: () => { toast.success("Cliente atualizado"); setEditCliente(null); invalidate(); }, onError: e => toast.error(e.message) });
   const updateOrdem = trpc.adn.updateOrdem.useMutation({ onSuccess: () => { toast.success("Ordem atualizada"); invalidate(); }, onError: e => toast.error(e.message) });
 
@@ -201,7 +206,7 @@ export default function Adneletro() {
           ))}
         </div>
 
-        <button onClick={() => setShowForm(v => !v)} className="w-full rounded-xl bg-[#0b3d66] py-3 text-sm font-bold text-white">
+        <button onClick={() => (showForm ? fecharForm() : abrirForm())} className="w-full rounded-xl bg-[#0b3d66] py-3 text-sm font-bold text-white">
           {showForm ? "Fechar formulário" : "+ Nova ordem de serviço"}
         </button>
 
