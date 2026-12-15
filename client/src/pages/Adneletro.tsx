@@ -40,6 +40,57 @@ const garantiaInfo = (dataEntrega: string | null, meses: number | null) => {
   return { venc, dias };
 };
 
+
+type Ordem = {
+  id: string; clienteNome: string; clienteTelefone: string | null; clienteEndereco: string | null;
+  clienteBairro: string | null; aparelho: string; marcaModelo: string | null; defeitoRelatado: string | null;
+  diagnostico: string | null; orcamentoValor: string | null; orcamentoAprovado: boolean; status: string;
+  garantiaMeses: number | null; dataEntrega: string | null; createdAt: string | Date;
+};
+
+// Esteira do andamento: Orçamento -> Aprovado -> Em conserto -> Pronto -> Entregue.
+// aguardando_aprovacao fica na etapa Orçamento; aguardando_peca é pausa após Aprovado.
+const etapas = [
+  { label: "Orçamento", status: "orcamento" },
+  { label: "Aprovado", status: "aguardando_peca" },
+  { label: "Em conserto", status: "em_conserto" },
+  { label: "Pronto", status: "pronto" },
+  { label: "Entregue", status: "entregue" },
+] as const;
+const etapaAtual = (o: Ordem): number => {
+  switch (o.status) {
+    case "orcamento": return 0;
+    case "aguardando_aprovacao": return 0;
+    case "aguardando_peca": return 1;
+    case "em_conserto": return 2;
+    case "pronto": return 3;
+    case "entregue": return 4;
+    default: return -1;
+  }
+};
+
+const reciboTexto = (o: Ordem) => {
+  const g = garantiaInfo(o.dataEntrega, o.garantiaMeses);
+  const linhas = [
+    "*ADNELETRO Soluções* — Recibo de serviço",
+    "Assistência técnica: geladeiras, freezers, lava e seca e lavadoras",
+    "Barra da Tijuca e Recreio · WhatsApp (21) 97873-2949",
+    "",
+    `Cliente: ${o.clienteNome}`,
+    o.clienteTelefone ? `Telefone: ${o.clienteTelefone}` : null,
+    [o.clienteEndereco, o.clienteBairro].filter(Boolean).length ? `Endereço: ${[o.clienteEndereco, o.clienteBairro].filter(Boolean).join(" · ")}` : null,
+    `Aparelho: ${o.aparelho}${o.marcaModelo ? ` · ${o.marcaModelo}` : ""}`,
+    o.defeitoRelatado ? `Defeito: ${o.defeitoRelatado}` : null,
+    o.diagnostico ? `Serviço/diagnóstico: ${o.diagnostico}` : null,
+    `Valor do serviço: ${currency(o.orcamentoValor)}`,
+    o.garantiaMeses != null ? `Garantia: ${o.garantiaMeses} meses${g ? ` (vence ${g.venc.toLocaleDateString("pt-BR")})` : ""}` : null,
+    `Data: ${new Date().toLocaleDateString("pt-BR")}`,
+    "",
+    "Obrigado pela confiança!",
+  ].filter(Boolean);
+  return linhas.join("\n");
+};
+
 const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white";
 const labelCls = "block text-xs font-semibold text-slate-600 mb-1";
 
@@ -49,11 +100,12 @@ export default function Adneletro() {
   const [filtroOrigem, setFiltroOrigem] = useState<Origem | "todas">("todas");
   const [editCliente, setEditCliente] = useState<{ id: string; nome: string; telefone: string; endereco: string; bairro: string; origem: Origem | "" } | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [recibo, setRecibo] = useState<Ordem | null>(null);
   const [clienteModo, setClienteModo] = useState<"existente" | "novo">("novo");
   const [form, setForm] = useState({ clienteId: "", nome: "", telefone: "", endereco: "", bairro: "", origem: "whatsapp" as Origem, aparelho: "geladeira frost free" as (typeof aparelhos)[number], marcaModelo: "", defeitoRelatado: "", orcamentoValor: "", garantiaMeses: "3", status: "orcamento" as Status });
 
   const clientes = trpc.adn.listClientes.useQuery();
-  const ordens = trpc.adn.listOrdens.useQuery(filtro === "todas" ? undefined : { status: filtro });
+  const ordens = trpc.adn.listOrdens.useQuery();
   const invalidate = () => { void utils.adn.listOrdens.invalidate(); void utils.adn.listClientes.invalidate(); };
   const createCliente = trpc.adn.createCliente.useMutation({ onError: e => toast.error(e.message) });
   const createOrdem = trpc.adn.createOrdem.useMutation({ onSuccess: () => { toast.success("Ordem de serviço criada"); setShowForm(false); invalidate(); }, onError: e => toast.error(e.message) });
@@ -61,7 +113,28 @@ export default function Adneletro() {
   const updateOrdem = trpc.adn.updateOrdem.useMutation({ onSuccess: () => { toast.success("Ordem atualizada"); invalidate(); }, onError: e => toast.error(e.message) });
 
   const erroBanco = clientes.error || ordens.error;
-  const rows = useMemo(() => (ordens.data ?? []).filter(o => filtroOrigem === "todas" || o.clienteOrigem === filtroOrigem), [ordens.data, filtroOrigem]);
+  const rows = useMemo(() => (ordens.data ?? []).filter(o =>
+    (filtro === "todas" || o.status === filtro) &&
+    (filtroOrigem === "todas" || o.clienteOrigem === filtroOrigem)), [ordens.data, filtro, filtroOrigem]);
+
+  const dash = useMemo(() => {
+    const all = ordens.data ?? [];
+    const now = new Date();
+    const abertas = all.filter(o => o.status !== "entregue" && o.status !== "cancelado");
+    return [
+      { label: "Ordens abertas", valor: String(abertas.length) },
+      { label: "Aguardando aprovação", valor: String(all.filter(o => o.status === "aguardando_aprovacao" || o.status === "orcamento").length) },
+      { label: "Em conserto", valor: String(all.filter(o => o.status === "em_conserto").length), sub: `${all.filter(o => o.status === "aguardando_peca").length} aguardando peça` },
+      { label: "Prontas p/ entrega", valor: String(all.filter(o => o.status === "pronto").length) },
+      { label: "Entregues no mês", valor: String(all.filter(o => {
+          if (o.status !== "entregue" || !o.dataEntrega) return false;
+          const d = new Date(`${o.dataEntrega.slice(0, 10)}T12:00:00`);
+          return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        }).length) },
+      { label: "Orçamentos aprovados em aberto", valor: currency(String(abertas.filter(o => o.orcamentoAprovado).reduce((acc, o) => acc + Number(o.orcamentoValor ?? 0), 0))) },
+      { label: "Garantias vencendo (30 dias)", valor: String(all.filter(o => { const g = garantiaInfo(o.dataEntrega, o.garantiaMeses); return g != null && g.dias >= 0 && g.dias <= 30; }).length) },
+    ];
+  }, [ordens.data]);
 
   const submit = async () => {
     let clienteId = form.clienteId;
@@ -98,6 +171,19 @@ export default function Adneletro() {
             <strong>As tabelas da Adneletro ainda não existem no banco.</strong>
             <p className="mt-1">Aplique a migration <code>migrations-adneletro.sql</code> no Supabase (após aprovação) para ativar clientes e ordens de serviço. Detalhe técnico: {erroBanco.message}</p>
           </div>
+        )}
+
+
+        {!erroBanco && (
+          <section aria-label="Dashboard" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {dash.map(c => (
+              <div key={c.label} className="rounded-xl bg-white p-3 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{c.label}</p>
+                <p className="mt-1 text-xl font-bold text-[#0b3d66]">{c.valor}</p>
+                {"sub" in c && c.sub && <p className="text-[11px] text-slate-500">{c.sub}</p>}
+              </div>
+            ))}
+          </section>
         )}
 
         <div className="flex flex-wrap gap-2">
@@ -190,6 +276,43 @@ export default function Adneletro() {
                   <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-[#0b3d66]">{statusLabel(o.status)}</span>
                 </div>
                 {o.defeitoRelatado && <p className="mt-2 text-sm text-slate-600">{o.defeitoRelatado}</p>}
+                {o.status === "cancelado" ? (
+                  <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700">Ordem cancelada</p>
+                ) : (
+                  <div className="mt-3" aria-label="Andamento do serviço">
+                    <div className="flex items-center">
+                      {etapas.map((e, i) => {
+                        const atual = etapaAtual(o as Ordem);
+                        const feita = i < atual;
+                        const corrente = i === atual;
+                        return (
+                          <div key={e.label} className="flex flex-1 items-center last:flex-none">
+                            <button
+                              title={`Mover para ${e.label}`}
+                              onClick={() => {
+                                if (i === atual) return;
+                                if (i < atual && !window.confirm(`Voltar a ordem para a etapa "${e.label}"?`)) return;
+                                updateOrdem.mutate({ id: o.id, data: {
+                                  status: e.status as Status,
+                                  ...(i >= 1 ? { orcamentoAprovado: true } : {}),
+                                  ...(e.status === "entregue" && !o.dataEntrega ? { dataEntrega: new Date().toISOString().slice(0, 10) } : {}),
+                                } });
+                              }}
+                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${feita ? "bg-emerald-600 text-white" : corrente ? "bg-[#0b3d66] text-white ring-4 ring-blue-100" : "bg-slate-200 text-slate-500"}`}
+                            >{feita ? "✓" : i + 1}</button>
+                            {i < etapas.length - 1 && <div className={`h-1 flex-1 ${i < atual ? "bg-emerald-600" : "bg-slate-200"}`} />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-1 flex justify-between text-[10px] font-semibold text-slate-500">
+                      {etapas.map((e, i) => <span key={e.label} className={i === etapaAtual(o as Ordem) ? "text-[#0b3d66]" : ""}>{e.label}</span>)}
+                    </div>
+                    {o.status === "aguardando_peca" && <p className="mt-1 text-[11px] font-semibold text-amber-600">Pausado: aguardando peça</p>}
+                    {o.status === "aguardando_aprovacao" && <p className="mt-1 text-[11px] font-semibold text-amber-600">Aguardando aprovação do orçamento</p>}
+                  </div>
+                )}
+
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
                   <div><span className="text-xs text-slate-500">Orçamento</span><br /><strong>{currency(o.orcamentoValor)}</strong>{o.orcamentoAprovado ? " · aprovado" : ""}</div>
                   <div><span className="text-xs text-slate-500">Garantia</span><br />
@@ -209,6 +332,7 @@ export default function Adneletro() {
                     <button onClick={() => updateOrdem.mutate({ id: o.id, data: { orcamentoAprovado: true } })} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">Aprovar orçamento</button>
                   )}
                   {wa && <a href={wa} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">WhatsApp</a>}
+                  <button onClick={() => setRecibo(o as Ordem)} className="rounded-lg border border-[#0b3d66] px-3 py-2 text-xs font-bold text-[#0b3d66]">Recibo</button>
                 </div>
               </article>
             );
@@ -255,6 +379,45 @@ export default function Adneletro() {
           {!clientes.isLoading && (clientes.data ?? []).length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-500">Nenhum cliente cadastrado ainda.</p>}
         </section>
       </main>
+    
+      {recibo && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 print:bg-white print:p-0">
+          <style>{`@media print { body * { visibility: hidden; } #recibo-print, #recibo-print * { visibility: visible; } #recibo-print { position: absolute; inset: 0; box-shadow: none !important; } }`}</style>
+          <div id="recibo-print" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <div className="border-b-2 border-[#0b3d66] pb-3 text-center">
+              <h2 className="text-xl font-bold text-[#0b3d66]">ADNELETRO Soluções</h2>
+              <p className="text-xs text-slate-600">Assistência técnica — geladeiras frost free e side by side, freezers, lava e seca e lavadoras</p>
+              <p className="text-xs text-slate-600">Barra da Tijuca e Recreio · WhatsApp (21) 97873-2949</p>
+            </div>
+            <h3 className="mt-4 text-center text-sm font-bold uppercase tracking-wide">Recibo de serviço</h3>
+            <dl className="mt-3 space-y-2 text-sm">
+              <div><dt className="text-xs font-semibold text-slate-500">Cliente</dt><dd className="font-semibold">{recibo.clienteNome}</dd></div>
+              {recibo.clienteTelefone && <div><dt className="text-xs font-semibold text-slate-500">Telefone</dt><dd>{recibo.clienteTelefone}</dd></div>}
+              {[recibo.clienteEndereco, recibo.clienteBairro].filter(Boolean).length > 0 && (
+                <div><dt className="text-xs font-semibold text-slate-500">Endereço</dt><dd>{[recibo.clienteEndereco, recibo.clienteBairro].filter(Boolean).join(" · ")}</dd></div>
+              )}
+              <div><dt className="text-xs font-semibold text-slate-500">Aparelho</dt><dd className="capitalize">{recibo.aparelho}{recibo.marcaModelo ? ` · ${recibo.marcaModelo}` : ""}</dd></div>
+              {recibo.defeitoRelatado && <div><dt className="text-xs font-semibold text-slate-500">Defeito relatado</dt><dd>{recibo.defeitoRelatado}</dd></div>}
+              {recibo.diagnostico && <div><dt className="text-xs font-semibold text-slate-500">Serviço / diagnóstico</dt><dd>{recibo.diagnostico}</dd></div>}
+              <div className="flex justify-between border-t border-slate-200 pt-2"><dt className="font-semibold">Valor do serviço</dt><dd className="text-base font-bold">{currency(recibo.orcamentoValor)}</dd></div>
+              {recibo.garantiaMeses != null && (
+                <div className="flex justify-between"><dt className="font-semibold">Garantia</dt>
+                  <dd>{recibo.garantiaMeses} meses{(() => { const g = garantiaInfo(recibo.dataEntrega, recibo.garantiaMeses); return g ? ` · vence ${g.venc.toLocaleDateString("pt-BR")}` : ""; })()}</dd></div>
+              )}
+              <div className="flex justify-between"><dt className="font-semibold">Data</dt><dd>{new Date().toLocaleDateString("pt-BR")}</dd></div>
+            </dl>
+            <p className="mt-4 text-center text-xs text-slate-500">Obrigado pela confiança!</p>
+            <div className="mt-5 flex flex-wrap gap-2 print:hidden">
+              <button onClick={() => window.print()} className="flex-1 rounded-lg bg-[#0b3d66] py-2.5 text-xs font-bold text-white">Imprimir recibo</button>
+              {waLink(recibo.clienteTelefone) && (
+                <a href={`${waLink(recibo.clienteTelefone)}?text=${encodeURIComponent(reciboTexto(recibo))}`} target="_blank" rel="noreferrer"
+                   className="flex-1 rounded-lg bg-emerald-600 py-2.5 text-center text-xs font-bold text-white">Enviar recibo no WhatsApp</a>
+              )}
+              <button onClick={() => setRecibo(null)} className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold">Fechar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
