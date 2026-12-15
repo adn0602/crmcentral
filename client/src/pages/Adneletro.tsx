@@ -44,7 +44,7 @@ const garantiaInfo = (dataEntrega: string | null, meses: number | null) => {
 type Ordem = {
   id: string; clienteNome: string; clienteTelefone: string | null; clienteEndereco: string | null;
   clienteBairro: string | null; aparelho: string; marcaModelo: string | null; defeitoRelatado: string | null;
-  diagnostico: string | null; orcamentoValor: string | null; orcamentoAprovado: boolean; status: string;
+  diagnostico: string | null; servicoRealizado: string | null; orcamentoValor: string | null; orcamentoAprovado: boolean; status: string;
   garantiaMeses: number | null; dataEntrega: string | null; createdAt: string | Date;
 };
 
@@ -73,6 +73,7 @@ const reciboTexto = (o: Ordem) => {
   const g = garantiaInfo(o.dataEntrega, o.garantiaMeses);
   const linhas = [
     "*ADNELETRO Soluções* — Recibo de serviço",
+    "CNPJ 40.625.886/0001-83",
     "Assistência técnica: geladeiras, freezers, lava e seca e lavadoras",
     "Barra da Tijuca e Recreio · WhatsApp (21) 97873-2949",
     "",
@@ -81,7 +82,8 @@ const reciboTexto = (o: Ordem) => {
     [o.clienteEndereco, o.clienteBairro].filter(Boolean).length ? `Endereço: ${[o.clienteEndereco, o.clienteBairro].filter(Boolean).join(" · ")}` : null,
     `Aparelho: ${o.aparelho}${o.marcaModelo ? ` · ${o.marcaModelo}` : ""}`,
     o.defeitoRelatado ? `Defeito: ${o.defeitoRelatado}` : null,
-    o.diagnostico ? `Serviço/diagnóstico: ${o.diagnostico}` : null,
+    o.diagnostico ? `Diagnóstico: ${o.diagnostico}` : null,
+    o.servicoRealizado ? `Serviço realizado: ${o.servicoRealizado}` : null,
     `Valor do serviço: ${currency(o.orcamentoValor)}`,
     o.garantiaMeses != null ? `Garantia: ${o.garantiaMeses} meses${g ? ` (vence ${g.venc.toLocaleDateString("pt-BR")})` : ""}` : null,
     `Data: ${new Date().toLocaleDateString("pt-BR")}`,
@@ -92,7 +94,7 @@ const reciboTexto = (o: Ordem) => {
 };
 
 // Formulário de nova ordem sempre abre limpo: nunca reaproveitar estado de abertura anterior.
-const emptyForm = () => ({ clienteId: "", nome: "", telefone: "", endereco: "", bairro: "", origem: "whatsapp" as Origem, aparelho: "geladeira frost free" as (typeof aparelhos)[number], marcaModelo: "", defeitoRelatado: "", orcamentoValor: "", garantiaMeses: "3", status: "orcamento" as Status });
+const emptyForm = () => ({ clienteId: "", nome: "", telefone: "", endereco: "", bairro: "", origem: "whatsapp" as Origem, aparelho: "geladeira frost free" as (typeof aparelhos)[number], marcaModelo: "", defeitoRelatado: "", servicoRealizado: "", orcamentoValor: "", garantiaMeses: "3", status: "orcamento" as Status });
 
 const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white";
 const labelCls = "block text-xs font-semibold text-slate-600 mb-1";
@@ -104,6 +106,7 @@ export default function Adneletro() {
   const [editCliente, setEditCliente] = useState<{ id: string; nome: string; telefone: string; endereco: string; bairro: string; origem: Origem | "" } | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [recibo, setRecibo] = useState<Ordem | null>(null);
+  const [editServico, setEditServico] = useState<{ id: string; texto: string } | null>(null);
   const [clienteModo, setClienteModo] = useState<"existente" | "novo">("novo");
   const [form, setForm] = useState(emptyForm);
   const abrirForm = () => { setForm(emptyForm()); setClienteModo("novo"); setShowForm(true); };
@@ -122,7 +125,7 @@ export default function Adneletro() {
   const createCliente = trpc.adn.createCliente.useMutation({ onSuccess: c => { patchCliente(c); invalidate(); }, onError: e => toast.error(e.message) });
   const createOrdem = trpc.adn.createOrdem.useMutation({ onSuccess: o => { toast.success("Ordem de serviço criada"); fecharForm(); patchOrdem(o); invalidate(); }, onError: e => toast.error(e.message) });
   const updateCliente = trpc.adn.updateCliente.useMutation({ onSuccess: c => { toast.success("Cliente atualizado"); setEditCliente(null); if (c) patchCliente(c); invalidate(); }, onError: e => toast.error(e.message) });
-  const updateOrdem = trpc.adn.updateOrdem.useMutation({ onSuccess: o => { toast.success("Ordem atualizada"); if (o) patchOrdem(o); invalidate(); }, onError: e => toast.error(e.message) });
+  const updateOrdem = trpc.adn.updateOrdem.useMutation({ onSuccess: o => { toast.success("Ordem atualizada"); setEditServico(null); if (o) patchOrdem(o); invalidate(); }, onError: e => toast.error(e.message) });
 
   const erroBanco = clientes.error || ordens.error;
   const rows = useMemo(() => (ordens.data ?? []).filter(o =>
@@ -161,6 +164,7 @@ export default function Adneletro() {
       aparelho: form.aparelho,
       marcaModelo: form.marcaModelo || undefined,
       defeitoRelatado: form.defeitoRelatado || undefined,
+      servicoRealizado: form.servicoRealizado || undefined,
       orcamentoValor: form.orcamentoValor ? form.orcamentoValor.replace(",", ".") : undefined,
       garantiaMeses: form.garantiaMeses === "" ? null : Number(form.garantiaMeses),
       status: form.status,
@@ -252,6 +256,7 @@ export default function Adneletro() {
               </div>
               <div><label className={labelCls}>Marca / modelo</label><input className={inputCls} value={form.marcaModelo} onChange={e => setForm({ ...form, marcaModelo: e.target.value })} /></div>
               <div className="sm:col-span-2"><label className={labelCls}>Defeito relatado</label><textarea className={inputCls} rows={2} value={form.defeitoRelatado} onChange={e => setForm({ ...form, defeitoRelatado: e.target.value })} /></div>
+              <div className="sm:col-span-2"><label className={labelCls}>Serviço realizado — descreva o que foi feito</label><textarea className={inputCls} rows={2} value={form.servicoRealizado} onChange={e => setForm({ ...form, servicoRealizado: e.target.value })} placeholder="Ex.: troca do compressor, recarga de gás, limpeza..." /></div>
               <div><label className={labelCls}>Orçamento (R$)</label><input className={inputCls} inputMode="decimal" value={form.orcamentoValor} onChange={e => setForm({ ...form, orcamentoValor: e.target.value })} placeholder="0,00" /></div>
               <div><label className={labelCls}>Garantia (meses)</label><input className={inputCls} inputMode="numeric" value={form.garantiaMeses} onChange={e => setForm({ ...form, garantiaMeses: e.target.value })} /></div>
               <div><label className={labelCls}>Status inicial</label>
@@ -288,6 +293,19 @@ export default function Adneletro() {
                   <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-[#0b3d66]">{statusLabel(o.status)}</span>
                 </div>
                 {o.defeitoRelatado && <p className="mt-2 text-sm text-slate-600">{o.defeitoRelatado}</p>}
+                {o.servicoRealizado && editServico?.id !== o.id && (
+                  <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-slate-700"><span className="font-semibold text-[#0b3d66]">Serviço realizado:</span> {o.servicoRealizado}</p>
+                )}
+                {editServico?.id === o.id && (
+                  <div className="mt-2 space-y-2">
+                    <label className={labelCls}>Serviço realizado — descreva o que foi feito</label>
+                    <textarea className={inputCls} rows={3} value={editServico.texto} onChange={e => setEditServico({ ...editServico, texto: e.target.value })} placeholder="Ex.: troca do compressor, recarga de gás, limpeza..." />
+                    <div className="flex gap-2">
+                      <button disabled={updateOrdem.isPending} onClick={() => updateOrdem.mutate({ id: o.id, data: { servicoRealizado: editServico.texto } })} className="flex-1 rounded-lg bg-[#0b3d66] py-2.5 text-xs font-bold text-white disabled:opacity-60">Salvar descrição</button>
+                      <button onClick={() => setEditServico(null)} className="rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-bold">Cancelar</button>
+                    </div>
+                  </div>
+                )}
                 {o.status === "cancelado" ? (
                   <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700">Ordem cancelada</p>
                 ) : (
@@ -344,6 +362,7 @@ export default function Adneletro() {
                     <button onClick={() => updateOrdem.mutate({ id: o.id, data: { orcamentoAprovado: true } })} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">Aprovar orçamento</button>
                   )}
                   {wa && <a href={wa} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">WhatsApp</a>}
+                  <button onClick={() => setEditServico({ id: o.id, texto: o.servicoRealizado ?? "" })} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">{o.servicoRealizado ? "Editar serviço realizado" : "Descrever serviço realizado"}</button>
                   <button onClick={() => setRecibo(o as Ordem)} className="rounded-lg border border-[#0b3d66] px-3 py-2 text-xs font-bold text-[#0b3d66]">Recibo</button>
                 </div>
               </article>
@@ -398,6 +417,7 @@ export default function Adneletro() {
           <div id="recibo-print" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
             <div className="border-b-2 border-[#0b3d66] pb-3 text-center">
               <h2 className="text-xl font-bold text-[#0b3d66]">ADNELETRO Soluções</h2>
+              <p className="text-xs font-semibold text-slate-600">CNPJ 40.625.886/0001-83</p>
               <p className="text-xs text-slate-600">Assistência técnica — geladeiras frost free e side by side, freezers, lava e seca e lavadoras</p>
               <p className="text-xs text-slate-600">Barra da Tijuca e Recreio · WhatsApp (21) 97873-2949</p>
             </div>
@@ -410,7 +430,8 @@ export default function Adneletro() {
               )}
               <div><dt className="text-xs font-semibold text-slate-500">Aparelho</dt><dd className="capitalize">{recibo.aparelho}{recibo.marcaModelo ? ` · ${recibo.marcaModelo}` : ""}</dd></div>
               {recibo.defeitoRelatado && <div><dt className="text-xs font-semibold text-slate-500">Defeito relatado</dt><dd>{recibo.defeitoRelatado}</dd></div>}
-              {recibo.diagnostico && <div><dt className="text-xs font-semibold text-slate-500">Serviço / diagnóstico</dt><dd>{recibo.diagnostico}</dd></div>}
+              {recibo.diagnostico && <div><dt className="text-xs font-semibold text-slate-500">Diagnóstico</dt><dd>{recibo.diagnostico}</dd></div>}
+              {recibo.servicoRealizado && <div><dt className="text-xs font-semibold text-slate-500">Serviço realizado</dt><dd>{recibo.servicoRealizado}</dd></div>}
               <div className="flex justify-between border-t border-slate-200 pt-2"><dt className="font-semibold">Valor do serviço</dt><dd className="text-base font-bold">{currency(recibo.orcamentoValor)}</dd></div>
               {recibo.garantiaMeses != null && (
                 <div className="flex justify-between"><dt className="font-semibold">Garantia</dt>

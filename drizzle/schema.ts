@@ -136,6 +136,7 @@ export const adnOrdens = pgTable("adn_ordens", {
   marcaModelo: varchar("marca_modelo", { length: 180 }),
   defeitoRelatado: text("defeito_relatado"),
   diagnostico: text("diagnostico"),
+  servicoRealizado: text("servico_realizado"),
   orcamentoValor: numeric("orcamento_valor", { precision: 12, scale: 2 }),
   orcamentoAprovado: boolean("orcamento_aprovado").default(false).notNull(),
   status: varchar("status", { length: 40 }).default("orcamento").notNull(),

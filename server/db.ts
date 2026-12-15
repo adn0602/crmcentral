@@ -4,6 +4,18 @@ import postgres from "postgres";
 import { InsertUser, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
+const pgOptions = {
+  prepare: false,
+  // Serverless (Vercel): cada instância fria abre clientes próprios; sem limite,
+  // o pool padrão do postgres.js (10 conexões/cliente) esgota o pooler do
+  // Supabase e as queries passam a pendurar. 1 conexão por cliente, timeouts
+  // curtos e reciclagem rápida mantêm o pooler livre.
+  max: 1,
+  idle_timeout: 20,
+  connect_timeout: 10,
+  max_lifetime: 60 * 5,
+} as const;
+
 let _db: ReturnType<typeof drizzle> | null = null;
 let _sql: ReturnType<typeof postgres> | null = null;
 
@@ -11,7 +23,7 @@ let _sql: ReturnType<typeof postgres> | null = null;
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      const client = postgres(process.env.DATABASE_URL, { prepare: false });
+      const client = postgres(process.env.DATABASE_URL, pgOptions);
       _db = drizzle(client);
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
@@ -23,7 +35,7 @@ export async function getDb() {
 
 function getSql() {
   if (!_sql && process.env.DATABASE_URL) {
-    _sql = postgres(process.env.DATABASE_URL, { prepare: false });
+    _sql = postgres(process.env.DATABASE_URL, pgOptions);
   }
   if (!_sql) throw new Error("Database is not available");
   return _sql;
@@ -638,10 +650,10 @@ export async function approveCrmImport(input: { importId: string; decisions: Arr
 
 // ===== Adneletro Soluções =====
 export type AdnClienteRow = { id: string; nome: string; telefone: string | null; endereco: string | null; bairro: string | null; origem: string | null; observacoes: string | null; createdAt: Date; updatedAt: Date };
-export type AdnOrdemRow = { id: string; clienteId: string; clienteNome: string; clienteTelefone: string | null; clienteEndereco: string | null; clienteBairro: string | null; clienteOrigem: string | null; aparelho: string; marcaModelo: string | null; defeitoRelatado: string | null; diagnostico: string | null; orcamentoValor: string | null; orcamentoAprovado: boolean; status: string; garantiaMeses: number | null; dataEntrega: string | null; observacoes: string | null; createdAt: Date; updatedAt: Date };
+export type AdnOrdemRow = { id: string; clienteId: string; clienteNome: string; clienteTelefone: string | null; clienteEndereco: string | null; clienteBairro: string | null; clienteOrigem: string | null; aparelho: string; marcaModelo: string | null; defeitoRelatado: string | null; diagnostico: string | null; servicoRealizado: string | null; orcamentoValor: string | null; orcamentoAprovado: boolean; status: string; garantiaMeses: number | null; dataEntrega: string | null; observacoes: string | null; createdAt: Date; updatedAt: Date };
 
 const adnClienteColumns = `id::text AS id, nome, telefone, endereco, bairro, origem, observacoes, created_at AS "createdAt", updated_at AS "updatedAt"`;
-const adnOrdemColumns = `o.id::text AS id, o.cliente_id::text AS "clienteId", c.nome AS "clienteNome", c.telefone AS "clienteTelefone", c.endereco AS "clienteEndereco", c.bairro AS "clienteBairro", c.origem AS "clienteOrigem", o.aparelho, o.marca_modelo AS "marcaModelo", o.defeito_relatado AS "defeitoRelatado", o.diagnostico, o.orcamento_valor::text AS "orcamentoValor", o.orcamento_aprovado AS "orcamentoAprovado", o.status, o.garantia_meses AS "garantiaMeses", o.data_entrega::text AS "dataEntrega", o.observacoes, o.created_at AS "createdAt", o.updated_at AS "updatedAt"`;
+const adnOrdemColumns = `o.id::text AS id, o.cliente_id::text AS "clienteId", c.nome AS "clienteNome", c.telefone AS "clienteTelefone", c.endereco AS "clienteEndereco", c.bairro AS "clienteBairro", c.origem AS "clienteOrigem", o.aparelho, o.marca_modelo AS "marcaModelo", o.defeito_relatado AS "defeitoRelatado", o.diagnostico, o.servico_realizado AS "servicoRealizado", o.orcamento_valor::text AS "orcamentoValor", o.orcamento_aprovado AS "orcamentoAprovado", o.status, o.garantia_meses AS "garantiaMeses", o.data_entrega::text AS "dataEntrega", o.observacoes, o.created_at AS "createdAt", o.updated_at AS "updatedAt"`;
 
 export async function listAdnClientes(): Promise<AdnClienteRow[]> {
   const sql = getSql();
@@ -682,13 +694,13 @@ export async function listAdnOrdens(status?: string): Promise<AdnOrdemRow[]> {
   return rows as unknown as AdnOrdemRow[];
 }
 
-type AdnOrdemInput = { clienteId: string; aparelho: string; marcaModelo?: string; defeitoRelatado?: string; diagnostico?: string; orcamentoValor?: string; orcamentoAprovado?: boolean; status?: string; garantiaMeses?: number | null; dataEntrega?: string | null; observacoes?: string };
+type AdnOrdemInput = { clienteId: string; aparelho: string; marcaModelo?: string; defeitoRelatado?: string; diagnostico?: string; servicoRealizado?: string; orcamentoValor?: string; orcamentoAprovado?: boolean; status?: string; garantiaMeses?: number | null; dataEntrega?: string | null; observacoes?: string };
 
 export async function createAdnOrdem(input: AdnOrdemInput) {
   const sql = getSql();
   const inserted = await sql`
-    INSERT INTO public.adn_ordens (cliente_id, aparelho, marca_modelo, defeito_relatado, diagnostico, orcamento_valor, orcamento_aprovado, status, garantia_meses, data_entrega, observacoes)
-    VALUES (${input.clienteId}, ${input.aparelho}, ${input.marcaModelo?.trim() || null}, ${input.defeitoRelatado?.trim() || null}, ${input.diagnostico?.trim() || null}, ${input.orcamentoValor || null}, ${input.orcamentoAprovado ?? false}, ${input.status || "orcamento"}, ${input.garantiaMeses ?? null}, ${input.dataEntrega || null}, ${input.observacoes?.trim() || null})
+    INSERT INTO public.adn_ordens (cliente_id, aparelho, marca_modelo, defeito_relatado, diagnostico, servico_realizado, orcamento_valor, orcamento_aprovado, status, garantia_meses, data_entrega, observacoes)
+    VALUES (${input.clienteId}, ${input.aparelho}, ${input.marcaModelo?.trim() || null}, ${input.defeitoRelatado?.trim() || null}, ${input.diagnostico?.trim() || null}, ${input.servicoRealizado?.trim() || null}, ${input.orcamentoValor || null}, ${input.orcamentoAprovado ?? false}, ${input.status || "orcamento"}, ${input.garantiaMeses ?? null}, ${input.dataEntrega || null}, ${input.observacoes?.trim() || null})
     RETURNING id::text AS id`;
   const rows = await sql`SELECT ${sql.unsafe(adnOrdemColumns)} FROM public.adn_ordens o JOIN public.adn_clientes c ON c.id = o.cliente_id WHERE o.id = ${inserted[0].id} LIMIT 1`;
   return rows[0] as unknown as AdnOrdemRow;
@@ -703,6 +715,7 @@ export async function updateAdnOrdem(id: string, input: Partial<AdnOrdemInput>) 
       marca_modelo = CASE WHEN ${has("marcaModelo")} THEN ${input.marcaModelo?.trim() || null} ELSE marca_modelo END,
       defeito_relatado = CASE WHEN ${has("defeitoRelatado")} THEN ${input.defeitoRelatado?.trim() || null} ELSE defeito_relatado END,
       diagnostico = CASE WHEN ${has("diagnostico")} THEN ${input.diagnostico?.trim() || null} ELSE diagnostico END,
+      servico_realizado = CASE WHEN ${has("servicoRealizado")} THEN ${input.servicoRealizado?.trim() || null} ELSE servico_realizado END,
       orcamento_valor = CASE WHEN ${has("orcamentoValor")} THEN ${input.orcamentoValor || null} ELSE orcamento_valor END,
       orcamento_aprovado = COALESCE(${input.orcamentoAprovado ?? null}, orcamento_aprovado),
       status = COALESCE(${input.status || null}, status),
